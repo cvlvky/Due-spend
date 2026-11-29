@@ -1,4 +1,13 @@
-PERSONAL DIARY (version 43, formerly Due & Spend)
+PERSONAL DIARY (version 44, formerly Due & Spend)
+
+NEW IN VERSION 44
+- What to share (Google sync, then What to share): the admin of the
+  shared space chooses what is shared besides accounts and spending:
+  notes, diary, reminders, birthdays, dues, subscriptions, documents,
+  investments and goals, loans, shopping list, trips, moi, countdowns and
+  habits. Turned off, it is neither sent nor taken; each phone keeps its
+  own. Only the admin can change it, and can hand the role to another
+  member. Update the app on every phone.
 
 NEW IN VERSION 43
 - Arrange the app (Settings, then Arrange the app; or hold any Home

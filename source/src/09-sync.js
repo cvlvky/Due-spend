@@ -30,7 +30,7 @@ async function syncStart(){if(started||!SY.cfg||!SY.space)return;
   try{await loadFB();if(!firebase.apps.length)firebase.initializeApp(SY.cfg);fdb=firebase.firestore();started=true;
     firebase.auth().onAuthStateChanged(u=>{me=u;if(!u)return sset("Not signed in");if(!u.emailVerified)return sset("Signed in as "+u.email+", but the email isn’t confirmed yet. Open the link in the email from Firebase, then tap I’ve confirmed.");sset("Signed in as "+u.email);listen()})}
   catch(e){sset("Sync unavailable here")}}
-function takeRemote(R,gen,known,dirty){/* a higher generation means someone restored a backup: take their copy whole */
+function takeRemote(R,gen,known,dirty){R=shareStrip(R);/* a higher generation means someone restored a backup: take their copy whole */
   if(known!=null&&(gen||0)>known){R=normR(R);COLLS.forEach(c=>{if(Array.isArray(R[c]))S[c]=R[c]});S.del=R.del||[];if(R.prefs){S.cfg.pu=0;prefsIn(R.prefs)}mig()}
   else{if(known==null)dropStarter();mergeInto(R,dirty)}}
 /* the cloud copy: plain JSON while small; gzip, then split into pieces of the same "spaces" collection when large (Firestore allows 1 MB per document) */
@@ -53,11 +53,11 @@ async function pushNow(){if(!fdb||!me||!me.emailVerified||!SY.space)return;
   try{const ref=fdb.collection("spaces").doc(SY.space),force=!!SY.force;let merged,gen,adopt=false,c0=syChg;
     await fdb.runTransaction(async t=>{const sn=await t.get(ref),d=sn.exists?sn.data():null;adopt=false;
       /* someone restored a backup since this phone last synced: take their copy instead of merging old records back in */
-      if(d&&!force&&SY.gen!=null&&(d.gen||0)>(SY.gen||0)){merged=normR(await unpackDoc(d,async i=>{const x=await t.get(partRef(i));return x.exists?x.data():null}));gen=d.gen||0;adopt=true;return}
+      if(d&&!force&&SY.gen!=null&&(d.gen||0)>(SY.gen||0)){merged=shareStrip(normR(await unpackDoc(d,async i=>{const x=await t.get(partRef(i));return x.exists?x.data():null})));gen=d.gen||0;adopt=true;return}
       gen=Math.max(d&&d.gen||0,SY.gen||0)+(force?1:0);
-      const R=d&&!force?await unpackDoc(d,async i=>{const x=await t.get(partRef(i));return x.exists?x.data():null}):{};
+      const R=shareStrip(d&&!force?await unpackDoc(d,async i=>{const x=await t.get(partRef(i));return x.exists?x.data():null}):{});
       c0=syChg;merged=force||!d?{...Object.fromEntries(COLLS.map(c=>[c,S[c]])),del:S.del,prefs:prefsOut()}:mergeCalc(R,true);
-      const P=await packData(merged),mem=d?(d.members||[]):[me.email,...(SY.members||[])],h=uid(),ts=Date.now();SY.size=P.size;
+      const P=await packData(shareStrip(merged)),mem=d?(d.members||[]):[me.email,...(SY.members||[])],h=uid(),ts=Date.now();SY.size=P.size;
       P.parts.forEach((x,i)=>t.set(partRef(i),{members:mem,h,s:x,i,ts}));for(let i=P.n;i<(+(d&&d.n)||0);i++)t.delete(partRef(i));
       t.set(ref,{data:P.data,z:P.z,n:P.n,h,members:mem,by:me.email,ts,gen})});
     if(adopt){SY.applying=true;COLLS.forEach(c=>{if(Array.isArray(merged[c]))S[c]=merged[c]});S.del=merged.del||[];if(merged.prefs){S.cfg.pu=0;prefsIn(merged.prefs)}mig();SY.gen=gen;SY.dirty=false;syv();persist();SY.applying=false;sset("Synced "+hhmm()+" · took the restored copy");render();return}

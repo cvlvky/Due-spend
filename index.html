@@ -340,7 +340,7 @@ nav button[hidden]{display:none!important}.segn{display:grid!important;grid-temp
 "use strict";
 /* ===== core: constants, state, small helpers ===== */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const K="due-and-spend.v1",DEFRATE=26,VER="43";
+const K="due-and-spend.v1",DEFRATE=26,VER="44";
 const COLLS=["acc","tx","dates","inv","loans","goals","bud","rec","docs","subs","sacc","tpl","fam","moi","lend","chq","trips","evts","shop","prices","notes","chal","pdays","gideas"],LOCAL=["cfg","nw","bin","del","mk","mkh"];
 const blank=()=>({acc:[],tx:[],dates:[],inv:[],loans:[],goals:[],bud:[],rec:[],docs:[],subs:[],sacc:[],tpl:[],fam:[],moi:[],lend:[],bin:[],del:[],mk:null,mkh:{},nw:{},cfg:{rate:DEFRATE,view:"INR"}});
 let S=blank(),tab="home",mon="",qs="",sstat="Sync off";
@@ -1239,7 +1239,7 @@ async function syncStart(){if(started||!SY.cfg||!SY.space)return;
   try{await loadFB();if(!firebase.apps.length)firebase.initializeApp(SY.cfg);fdb=firebase.firestore();started=true;
     firebase.auth().onAuthStateChanged(u=>{me=u;if(!u)return sset("Not signed in");if(!u.emailVerified)return sset("Signed in as "+u.email+", but the email isn’t confirmed yet. Open the link in the email from Firebase, then tap I’ve confirmed.");sset("Signed in as "+u.email);listen()})}
   catch(e){sset("Sync unavailable here")}}
-function takeRemote(R,gen,known,dirty){/* a higher generation means someone restored a backup: take their copy whole */
+function takeRemote(R,gen,known,dirty){R=shareStrip(R);/* a higher generation means someone restored a backup: take their copy whole */
   if(known!=null&&(gen||0)>known){R=normR(R);COLLS.forEach(c=>{if(Array.isArray(R[c]))S[c]=R[c]});S.del=R.del||[];if(R.prefs){S.cfg.pu=0;prefsIn(R.prefs)}mig()}
   else{if(known==null)dropStarter();mergeInto(R,dirty)}}
 /* the cloud copy: plain JSON while small; gzip, then split into pieces of the same "spaces" collection when large (Firestore allows 1 MB per document) */
@@ -1262,11 +1262,11 @@ async function pushNow(){if(!fdb||!me||!me.emailVerified||!SY.space)return;
   try{const ref=fdb.collection("spaces").doc(SY.space),force=!!SY.force;let merged,gen,adopt=false,c0=syChg;
     await fdb.runTransaction(async t=>{const sn=await t.get(ref),d=sn.exists?sn.data():null;adopt=false;
       /* someone restored a backup since this phone last synced: take their copy instead of merging old records back in */
-      if(d&&!force&&SY.gen!=null&&(d.gen||0)>(SY.gen||0)){merged=normR(await unpackDoc(d,async i=>{const x=await t.get(partRef(i));return x.exists?x.data():null}));gen=d.gen||0;adopt=true;return}
+      if(d&&!force&&SY.gen!=null&&(d.gen||0)>(SY.gen||0)){merged=shareStrip(normR(await unpackDoc(d,async i=>{const x=await t.get(partRef(i));return x.exists?x.data():null})));gen=d.gen||0;adopt=true;return}
       gen=Math.max(d&&d.gen||0,SY.gen||0)+(force?1:0);
-      const R=d&&!force?await unpackDoc(d,async i=>{const x=await t.get(partRef(i));return x.exists?x.data():null}):{};
+      const R=shareStrip(d&&!force?await unpackDoc(d,async i=>{const x=await t.get(partRef(i));return x.exists?x.data():null}):{});
       c0=syChg;merged=force||!d?{...Object.fromEntries(COLLS.map(c=>[c,S[c]])),del:S.del,prefs:prefsOut()}:mergeCalc(R,true);
-      const P=await packData(merged),mem=d?(d.members||[]):[me.email,...(SY.members||[])],h=uid(),ts=Date.now();SY.size=P.size;
+      const P=await packData(shareStrip(merged)),mem=d?(d.members||[]):[me.email,...(SY.members||[])],h=uid(),ts=Date.now();SY.size=P.size;
       P.parts.forEach((x,i)=>t.set(partRef(i),{members:mem,h,s:x,i,ts}));for(let i=P.n;i<(+(d&&d.n)||0);i++)t.delete(partRef(i));
       t.set(ref,{data:P.data,z:P.z,n:P.n,h,members:mem,by:me.email,ts,gen})});
     if(adopt){SY.applying=true;COLLS.forEach(c=>{if(Array.isArray(merged[c]))S[c]=merged[c]});S.del=merged.del||[];if(merged.prefs){S.cfg.pu=0;prefsIn(merged.prefs)}mig();SY.gen=gen;SY.dirty=false;syv();persist();SY.applying=false;sset("Synced "+hhmm()+" · took the restored copy");render();return}
@@ -9407,6 +9407,34 @@ Object.assign(ACT,{
 });
 {const T43={"Arrange the app":"செயலியை ஒழுங்கமை","Countdowns":"நாள் எண்ணிக்கை","Habits":"பழக்கங்கள்","Google Calendar":"கூகுள் நாட்காட்டி","Home buttons":"முகப்பு பொத்தான்கள்","Home cards":"முகப்பு அட்டைகள்","Tools":"கருவிகள்"};for(const k in T43)if(TA[k]==null)TA[k]=T43[k]}
 NEW27.splice(0,NEW27.length,"🧩 Arrange the app: drag Home buttons, Home cards, bottom tabs, Dues views and tools into your order, and hide what you don’t use (Settings → Arrange, or hold a Home button)","📆 Google Calendar: your reminders, appointments, birthdays, dues and dated notes go into the Google account calendar you choose, and stay up to date","📆 Your phone calendar’s events can show in the app’s calendar, day view and widgets too","⏳ Countdowns to trips, birthdays and big days, on Home","✅ Habits with a daily tick and a 🔥 streak, on Home","🪔 New Panchangam widget: Tamil date, tithi, star, Rahu kalam and Yamagandam","➕ New one-tap Add expense widget","🎤 Speak a note instead of typing");
+
+/* ===== Version 44: the admin chooses what is shared besides spending ===== */
+const SHG=[["memos","📝","Notes and checklists",["memos"]],["diary","📔","Diary",["notes"]],["rems","⏰","Reminders and appointments",["rems"]],["pdays","🎂","Birthdays, special days and gift ideas",["pdays","gideas"]],
+  ["dates","💳","Dues, bills and renewals",["dates"]],["subs","🔁","Subscriptions",["subs"]],["docs","🪪","Documents (passport, visa, QID…)",["docs"]],["wealth","📈","Investments, savings schemes and goals",["inv","sacc","goals","chal"]],
+  ["loans","🏦","Loans, hand loans and cheques",["loans","lend","chq"]],["shop","🛒","Shopping list and price watch",["shop","prices"]],["trips","✈️","Trips and events",["trips","evts"]],["moi","🎁","Moi (gifts given and received)",["moi"]],
+  ["cdowns","⏳","Countdowns",["cdowns"]],["habits","✅","Habits",["habits"]]];
+PREFX.push("shareOff","shareAdm");
+function shareOffC(){const off=new Set(S.cfg.shareOff||[]),C=[];SHG.forEach(([k,,,cs])=>{if(off.has(k))C.push(...cs)});return C}
+/* what isn't shared is neither sent nor taken: each phone keeps its own */
+function shareStrip(R){try{const C=shareOffC();if(!C.length||!R||typeof R!="object")return R;const o={...R};C.forEach(c=>delete o[c]);return o}catch(e){return R}}
+const meMail=()=>String((me&&me.email)||SY.email||"").toLowerCase();
+const shAdm=()=>String(S.cfg.shareAdm||"").toLowerCase();
+function shareSheet(){const adm=shAdm(),mine=!!adm&&adm==meMail(),off=new Set(S.cfg.shareOff||[]),mem=(SY.members||[]).map(e=>String(e).toLowerCase()).filter(e=>e&&e!=adm);
+  sheet(`<h2>👥 ${tcN("What to share","எதைப் பகிர வேண்டும்")}</h2><p class="sub">Accounts, spending, budgets and family are always shared. Choose what else the people in this shared space see. Turning something off stops sharing it from now on; each phone keeps what it already has.</p>
+  <div class="card" style="margin-bottom:10px"><div class="hbl"><span>👑 Admin</span><b>${adm?esc(adm)+(mine?" (you)":""):"Nobody yet"}</b></div>${!adm&&meMail()?`<div class="acts"><button class="btn sm" data-act="shareClaim">Make me the admin</button></div>`:""}${!meMail()?`<p class="note">Sign in to Google sync first.</p>`:""}${adm&&!mine?`<p class="note">Only the admin can change this. It applies to everyone in the space.</p>`:""}</div>
+  ${SHG.map(([k,ic,l])=>`<label class="tcchk"><input type="checkbox" data-share="${k}"${off.has(k)?"":" checked"}${mine?"":" disabled"}> ${ic} ${l}</label>`).join("")}
+  ${mine&&mem.length?`<label for="sh_to">Hand the admin role to</label><select id="sh_to">${mem.map(e=>`<option>${esc(e)}</option>`).join("")}</select><div class="acts"><button class="btn sm ghost" data-act="shareGive">Hand over</button></div>`:""}
+  <p class="note">Update the app on every phone so all of them follow these choices.</p>`)}
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.share)return;if(!shAdm()||shAdm()!=meMail()){t.checked=!t.checked;return toast("Only the admin can change this")}
+  const off=new Set(S.cfg.shareOff||[]);if(t.checked)off.delete(t.dataset.share);else off.add(t.dataset.share);S.cfg.shareOff=[...off];save();toast(t.checked?"Shared from now on":"Not shared from now on")});
+Object.assign(ACT,{
+  shareOpen(){shareSheet()},
+  shareClaim(){const m=meMail();if(!m)return toast("Sign in to Google sync first");if(!shAdm()){S.cfg.shareAdm=m;save();toast("You are the admin of sharing")}shareSheet()},
+  shareGive(){const to=String(v("sh_to")||"").toLowerCase(),old=S.cfg.shareAdm;if(!to||shAdm()!=meMail())return;S.cfg.shareAdm=to;save();shareSheet();toast("Admin role handed to "+to,()=>{S.cfg.shareAdm=old;save();shareSheet()})}
+});
+{const _sf=syncForm;syncForm=function(...a){const r=_sf.apply(this,a);try{const o=$("#over"),b=o&&o.querySelector('[data-act="syncNow"]');if(b&&!o.querySelector('[data-act="shareOpen"]'))b.insertAdjacentHTML("afterend",`<button class="btn ghost" data-act="shareOpen">👥 What to share</button>`)}catch(e){}return r}}
+{const _st=settings;settings=function(...a){const r=_st.apply(this,a);try{const o=$("#over"),b=o&&o.querySelector('[data-act="gcOpen"]');if(SY.on&&b&&!o.querySelector('[data-act="shareOpen"]'))b.insertAdjacentHTML("afterend",`<button class="btn ghost" data-act="shareOpen">👥 What to share</button>`)}catch(e){}return r}}
+NEW27.splice(0,NEW27.length,"👥 What to share: the admin of the shared space chooses what else is shared besides spending: notes, diary, reminders, birthdays, dues, documents, wealth, loans, shopping, trips, moi, countdowns and habits (Google sync → What to share)",...NEW27.slice(0,3));
 
 /* ===== start ===== */
 let pq=null,pshare="";try{const U=new URLSearchParams(location.search);pq=U.get("add");pshare=[U.get("title"),U.get("text")].filter(Boolean).join(" ")}catch(e){}
