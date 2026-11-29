@@ -216,3 +216,20 @@ body:has(.selbar) .fab2{display:none}
 .srcwrap{margin-top:14px}.srcwrap h3{margin:0 0 6px;font-size:15px}.srcbox{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 8px;background:var(--bg)}
 .srchd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.srchd b{font-size:13.5px}.srchd small{color:var(--mute);white-space:nowrap}
 .srctx{margin:6px 0 4px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;color:var(--ink)}.srcal{display:block;color:var(--mute)}.srcbox .acts{margin-top:6px}.srcmk{color:var(--mute);white-space:nowrap}
+
+/* v40: calendar with Tamil dates, reminders */
+.seg4{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}
+.tcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.tcal .cdh{font-style:normal;font-size:11px;text-align:center;color:var(--mute);font-weight:600;padding:2px 0}
+.tcd{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:48px;min-width:0;padding:5px 0 3px;border:0;border-radius:10px;background:var(--ok);color:var(--ink);font:inherit;cursor:pointer}
+.tcd b{font-size:15px;font-weight:600;line-height:1.15}.tcd small{font-size:9.5px;color:var(--mute);line-height:1.1;white-space:nowrap;overflow:hidden;max-width:100%}
+.tcd.hol b{color:var(--late)}.tcd.tod{outline:2px solid var(--ink);outline-offset:-2px}.tcd.ddue{box-shadow:inset 0 -3px 0 var(--pri)}.tcd.dlate{box-shadow:inset 0 -3px 0 var(--late)}
+.tdots{display:flex;gap:2px;height:5px}.tdots i,.tcleg i{width:5px;height:5px;border-radius:50%;display:inline-block}
+.tdots .f,.tcleg .lf{background:var(--soon)}.tdots .r,.tcleg .lr{background:#4f8cff}.tdots .b,.tcleg .lb{background:#e0609f}.tcleg .lh{background:var(--late)}.tcleg .ld{background:var(--pri)}
+.tcleg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11.5px;color:var(--mute)}.tcleg span{display:inline-flex;align-items:center;gap:4px}
+.tcspan{margin:0 0 8px;text-align:center}
+.tcp .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}.tcp .kv span{color:var(--mute);white-space:nowrap}.tcp .kv b{text-align:right;font-weight:600}
+.tcr.k-hol{border-left-color:var(--late)}.tcr.k-fest{border-left-color:var(--soon)}.tcr.k-rem,.tcr.k-appt{border-left-color:#4f8cff}.tcr.k-bd{border-left-color:#e0609f}.tcr.k-fast{border-left-color:#9b7be0}.tcr.k-due{border-left-color:var(--pri)}
+.tcr.done b{text-decoration:line-through;opacity:.7}.tcgh{margin:12px 0 4px;font-weight:700}.tcimp{display:flex;align-items:center;justify-content:flex-start}
+.tchome .hbl{gap:10px}.tchome .hbl+.hbl{margin-top:4px}
+.tcchk{display:flex!important;gap:10px;align-items:center;margin:8px 0;font-weight:500}.tcchk input,.tcimp input{flex:0 0 auto;margin:0;min-height:0;height:20px;width:20px!important}
+.tcimp{cursor:pointer;justify-content:flex-start!important;gap:12px}
