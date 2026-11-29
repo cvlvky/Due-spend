@@ -1,0 +1,80 @@
+"""Version 39: entries keep the message they came from and its reference; categories from the message; UPI payees;
+categories filled in for old entries; the pop-up card on top of the screen (all made-up data)."""
+import json,sys,time
+sys.path.insert(0,'test')
+from h import H
+h=H();ok=h.ok
+try:
+  c,pg=h.page(native=True);E=pg.evaluate
+  E('S.cfg.ntfAuto=true;S.acc.push({id:"ax",name:"Test Axis",type:"bank",cur:"INR",open:10000,l4:"1234"},{id:"tc",name:"Test Card",type:"card",cur:"QAR",open:0,l4:"0808",lim:3000},{id:"sb",name:"Test Savings",type:"bank",cur:"QAR",open:5000,l4:"0005"});save()')
+  P=lambda t:E('t=>{const p=parseSms(t);return p?[p.kind,p.amt,p.payee||"",p.ref||"",p.cat||"",p.acc||""]:null}',t)
+  # ---------- reading the message ----------
+  r=P("INR 287.00 debited\nA/c no. XX1234\n27-11-26, 18:40:12\nUPI/P2M/432112345678/SWIGGY LIMITED\nNot you? SMS BLOCKUPI Cust ID to 919000000000\nAxis Bank")
+  ok('Axis UPI to a shop: payee, reference, category',r[:4]==['out',287,'SWIGGY LIMITED','432112345678'] and r[4] in ('Food','Eating out') and r[5]=='ax',r)
+  r=P("INR 500.00 debited A/c no. XX1234 27-11-26 18:41:00 UPI/P2A/432112345679/RAVI KUMAR Not you? SMS BLOCKUPI to 919000000000 Axis Bank")
+  ok('Axis UPI to a person: Money sent',r[2]=='RAVI KUMAR' and r[3]=='432112345679' and r[4]=='Money sent',r)
+  r=P("Dear UPI user A/C X1234 debited by 120.0 on date 27Nov26 trf to MEGHNA STORES Refno 432112345680. If not u? call 1800111109. -SBI")
+  ok('SBI “trf to” a shop: payee and reference, a shop category',r[2]=='MEGHNA STORES' and r[3]=='432112345680' and r[4]=='Shopping',r)
+  r=P("Dear UPI user A/C X1234 debited by 900.0 on date 27Nov26 trf to ANITHA R Refno 432112345690. If not u? call 1800111109. -SBI")
+  ok('SBI “trf to” a person: Money sent',r[2]=='ANITHA R' and r[4]=='Money sent',r)
+  r=P("Sent Rs.250.00\nFrom HDFC Bank A/C *1234\nTo ZOMATO\nOn 27/11/26\nRef 432112345681\nNot You? Call 18002586161")
+  ok('HDFC: payee and reference',r[2].upper()=='ZOMATO' and r[3]=='432112345681' and r[4] in ('Food','Eating out'),r)
+  r=P("ICICI Bank Acct XX123 debited for Rs 99.00 on 27-Nov-26; NETFLIX credited. UPI:432112345682. Call 18002662 for dispute.")
+  ok('ICICI: “; NETFLIX credited”',r[2]=='NETFLIX' and r[3]=='432112345682' and r[4] in ('Subscriptions','Bills'),r)
+  r=P("Your Credit Card ending with 0808 was used for QAR 14.00 at TEST BURGER HOUSE on 27/11/2026 18:46. Available limit QAR 2,986.00")
+  ok('Qatar card alert: shop and category',r[:3]==['out',14,'TEST BURGER HOUSE'] and r[4] in ('Food','Eating out') and r[5]=='tc',r)
+  r=P("QAR 200.00 withdrawn from your account ending 0005 at ATM TEST BRANCH on 27/11/2026");ok('ATM: Cash withdrawal',r[4]=='Cash withdrawal',r)
+  r=P("INR 5,000.00 credited to A/c XX1234 on 27-11-26 by IMPS from RAVI KUMAR. Ref 432112345684");ok('money from a person: Money received',r[0]=='in' and r[4]=='Money received' and r[3]=='432112345684',r)
+  r=P("INR 77.00 debited from A/c XX1234 on 27-11-26.");ok('nothing to go on: Other, never empty',r[4]=='Other',r)
+  # ---------- the entry keeps its message ----------
+  now=int(time.time()*1000)
+  E('window.__n.sms=[];S.cfg.smsq=[{id:"501",from:"AX-AXISBK",body:"INR 287.00 debited A/c no. XX1234 27-11-26 18:40:12 UPI/P2M/432112345678/SWIGGY LIMITED Not you? SMS BLOCKUPI to 919000000000 Axis Bank",src:"s",t:%d,p:parseSms("INR 287.00 debited A/c no. XX1234 27-11-26 18:40:12 UPI/P2M/432112345678/SWIGGY LIMITED Not you? SMS BLOCKUPI to 919000000000 Axis Bank")}];save()'%now)
+  E('ACT.smsQuick(S.cfg.smsq[0].id)');pg.wait_for_timeout(200)
+  x=E('(()=>{const x=S.tx.find(t=>t.acc=="ax"&&t.amt==287);return x?{cat:x.cat,payee:x.payee,ref:x.ref,via:x.msg&&x.msg.via,from:x.msg&&x.msg.from,body:(x.msg&&x.msg.body||"").slice(0,20)}:null})()')
+  ok('saved from the SMS: payee, category, reference and the message',x and x['payee']=='SWIGGY LIMITED' and x['cat'] in ('Food','Eating out') and x['ref']=='432112345678' and x['via']=='SMS' and x['from']=='AX-AXISBK' and x['body'].startswith('INR 287.00'),x)
+  E('ACT.editTx(S.tx.find(t=>t.acc=="ax"&&t.amt==287).id)');pg.wait_for_timeout(200);t=pg.inner_text('#over')
+  ok('the entry screen shows the message and the reference',"From the bank" in t and "Reference: 432112345678" in t and "UPI/P2M/432112345678/SWIGGY" in t and "SMS · AX-AXISBK" in t,t[-700:])
+  ok('…and a button to copy it',pg.locator('#over [data-act="srcCopy"]').count()==1)
+  pg.click('#over .x')
+  E('ACT.accStmt?ACT.accStmt("ax"):stmt(ac("ax"))');pg.wait_for_timeout(200);t=pg.inner_text('#over')
+  ok('the account statement marks it with the reference',"💬 12345678" in t,t[:500])
+  pg.click('#over .x')
+  cv=E('csv()');ok('the spending file has the reference and the message',cv.split("\n")[0].endswith('"Reference","From the bank"') and '"432112345678","SMS · AX-AXISBK: INR 287.00' in cv,cv.split("\n")[0])
+  tv=E('txCsv()');ok('the Google Sheet has the reference',tv.split("\n")[0].endswith(",Reference") and ",432112345678" in tv)
+  # what Payment review kept fills in entries made before
+  E('S.tx.push({id:"old1",kind:"out",acc:"tc",amt:33,cur:"QAR",date:today(),payee:"Test Cafe",cat:"Food",ct:1,ut:1});(S.cfg.payLog=S.cfg.payLog||[]).push({id:"com.testbank.mobile:12",t:Date.now(),act:"same",via:"auto",amt:33,cur:"QAR",kind:"out",payee:"TEST CAFE",from:"Test Bank",date:today(),tx:"old1",body:"Your Credit Card ending with 0808 was used for QAR 33.00 at TEST CAFE. Auth code 778899"});save()')
+  E('pdBackfill()');pg.wait_for_timeout(300)
+  ok('an older entry gets the alert kept by Payment review',E('(()=>{const x=S.tx.find(t=>t.id=="old1");return !!x.msg&&x.msg.via=="App notification"&&x.ref=="778899"})()'))
+  # a statement entry gets the SMS that told about it ("Already saved")
+  E('S.tx.push({id:"st9",kind:"out",acc:"tc",amt:21,cur:"QAR",date:today(),payee:"Test Burger House",cat:"Food",imp:"imp_t",raw:"TEST BURGER HOUSE DOH DOHA QA AUTH NO. 004455",ct:1,ut:1});save()')
+  E('window.__n.items=[{id:"com.testbank.mobile:77",pkg:"com.testbank.mobile",app:"Test Bank",body:"Your Credit Card ending with 0808 was used for QAR 21.00 at TEST BURGER HOUSE. Auth code 004455",time:"%d"}];notifScan()'%now);pg.wait_for_timeout(300)
+  x=E('(()=>{const x=S.tx.find(t=>t.id=="st9");return {msg:!!x.msg,via:x.msg&&x.msg.via,ref:x.ref||"",q:(S.cfg.smsq||[]).length}})()')
+  ok('statement entry keeps the bank alert too, nothing asked',x['msg'] and x['via']=='App notification' and x['ref']=='004455' and x['q']==0,x)
+  E('ACT.editTx("st9")');pg.wait_for_timeout(200);t=pg.inner_text('#over');ok('both shown: the alert and the statement line',"App notification · Test Bank" in t and "Bank statement" in t and "AUTH NO. 004455" in t,t[-600:]);pg.click('#over .x')
+  # the statement finds an entry by the reference in its message, even with the amount typed a little off
+  E('S.tx.push({id:"tp1",kind:"tr",acc:"sb",to:"tc",amt:250.4,got:250.4,fee:0,cur:"QAR",date:today(),note:"Card bill",ct:1,ut:1,msg:{t:Date.now(),from:"Test Bank",via:"SMS",body:"Payment of QAR 250.40 to card 0808 done. Ref 281126K90001",id:"s9"},ref:"281126K90001"});save()')
+  ok('the reference makes a near amount the same payment',E('stLike(S.tx.find(t=>t.id=="tp1"),stmtClean("TEST PAYMENT 281126K90001"),{desc:"TEST PAYMENT 281126K90001",dir:"out",amt:250.5,date:today()},ac("sb"))')==True)
+  # a repeating entry put on its planned day is the same payment as the alert two days later
+  E('S.rec.push({id:"rq1",kind:"out",amt:649,acc:"ax",cat:"Subscriptions",note:"Test Stream",day:1,from:today().slice(0,7),last:""});S.tx.push({id:"r_rq1_x",kind:"out",acc:"ax",amt:649,cur:"INR",date:iso(new Date(Date.now()-2*864e5)),cat:"Subscriptions",note:"Test Stream",rec:"rq1",ct:1,ut:1});save()')
+  E('window.__n.items=[{id:"com.google.android.gm:5",pkg:"com.google.android.gm",app:"Gmail",body:"Your payment of ₹649 to Test Stream was successful.",time:"%d"}];notifScan()'%now);pg.wait_for_timeout(300)
+  ok('a repeating entry taken by the bank 2 days later is not asked again',E('(S.cfg.smsq||[]).length')==0 and E('!!S.tx.find(t=>t.id=="r_rq1_x").msg'),E('(S.cfg.smsq||[]).map(m=>m.body)'))
+  # ---------- no category: suggested on the screen, filled in with one tap ----------
+  E('S.tx.push({id:"nc1",kind:"out",acc:"ax",amt:450,cur:"INR",date:today(),payee:"Apollo Pharmacy",cat:"",ct:1,ut:1},{id:"nc2",kind:"out",acc:"ax",amt:60,cur:"INR",date:today(),payee:"",cat:"",ct:1,ut:1});save()')
+  E('ACT.editTx("nc1")');pg.wait_for_timeout(200);ok('the entry screen suggests a category',pg.input_value('#over #f_cat')=='Health' and "Category suggested" in pg.inner_text('#over'));pg.click('#over .x')
+  ok('nothing is changed just by looking',E('S.tx.find(t=>t.id=="nc1").cat')=="")
+  E('window.__n.sms=[{id:"901",address:"AX-AXISBK",body:"INR 60.00 debited A/c no. XX1234 %s UPI/P2M/432112345699/TEST BAKERY Not you? Axis Bank",date:"%d"}]'%(time.strftime('%d-%m-%y'),now-3600000))
+  E('S.cfg.smsAuto=true;tab="spend";render()');pg.wait_for_timeout(200);ok('Spend offers to fill in the missing ones',"no category" in pg.inner_text('#app'))
+  E('ACT.catFill()');pg.wait_for_timeout(600)
+  y=E('[S.tx.find(t=>t.id=="nc1").cat,S.tx.find(t=>t.id=="nc2").cat,S.tx.find(t=>t.id=="nc2").payee,!!S.tx.find(t=>t.id=="nc2").msg]')
+  ok('filled in: by the shop, and from the SMS found in the inbox',y[0]=='Health' and y[1] in ('Food','Eating out') and y[2]=='TEST BAKERY' and y[3],y)
+  # ---------- the card on top of the screen ----------
+  E('window.__n.pop={on:true,pd_pay2:4,pd_alerts:4,pd_daily:3,ovl:false,ovlOn:true};popCheck()');pg.wait_for_timeout(200)
+  E('S.cfg.popAsked=1;S.cfg.pop38=1;tab="home";render()');pg.wait_for_timeout(200);ok('Home: the card isn’t allowed yet (asked again even after “Later” before)',"Pop-ups aren’t on yet" in pg.inner_text('#app') and E('S.cfg.popAsked')==1)
+  pg.click('#app [data-act="pop39Later"]');pg.wait_for_timeout(200);ok('Later hides it',"Pop-ups aren’t on yet" not in pg.inner_text('#app'))
+  E('popSheet()');pg.wait_for_timeout(300);t=pg.inner_text('#over');ok('Pop-ups: the card on top first, not allowed yet',"Card on top of the screen" in t and "Not allowed yet" in t,t[:500])
+  pg.click('#over [data-act="ovlAllow"]');pg.wait_for_timeout(200);ok('Allow opens Android’s setting',E('window.__n.ovlOpened')==1)
+  E('window.__n.pop.ovl=true;popCheck()');pg.wait_for_timeout(200);ok('allowed: no warning',E('S.cfg.popBad')==False)
+  E('popSheet()');pg.wait_for_timeout(300);pg.click('#over [data-act="ovlOff"]');pg.wait_for_timeout(300);ok('turned off: said so',E('window.__n.pop.ovlOn')==False and E('S.cfg.popBad')==True)
+  c.close()
+finally:
+  h.done()

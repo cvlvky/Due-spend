@@ -1,4 +1,37 @@
-PERSONAL DIARY (version 38, formerly Due & Spend)
+PERSONAL DIARY (version 39, formerly Due & Spend)
+
+NEW IN VERSION 39
+- Every entry keeps the message it came from: the SMS, email or app
+  notification, word for word, with who sent it and when, and its
+  reference number (UPI Ref, RRN, UTR, auth code). Open the entry to see
+  it under "From the bank", with "Copy the message". An entry from a
+  bank statement shows the statement line too, and a later message about
+  the same payment is kept with it. Account statements and spending lists
+  mark these entries with the last digits of the reference.
+- The reference helps statement checks: a statement line with the same
+  reference is the same payment.
+- A category for every entry from a message: your past choice for that
+  payee first, then the shop and the words in the message, else the kind
+  of payment (Shopping, Money sent, Cash withdrawal, Money received,
+  Salary, Refund...). Never left empty.
+- UPI messages: the payee is read from Axis (UPI/P2M/.../NAME), SBI
+  ("trf to"), HDFC ("To ..."), ICICI ("; NAME credited") and VPA styles,
+  and a shop is told from a person. SBI amounts without "Rs" are read.
+- Older entries: the app finds the SMS each one came from (last 90 days)
+  and what Payment review kept. Spend shows "N entries have no category,
+  Fill them in": one tap fills the categories and payees, with Undo. The
+  entry screen suggests a category when it has none.
+- A card on top of the screen for each payment found (Add, Skip, Open)
+  and each due alert (Open), whatever app is open, even on phones that
+  keep notification banners off (OnePlus too). Tap the card to open it,
+  swipe it away, or it goes after 25 seconds. Turn it on once: Settings
+  → Pop-ups → Allow, then "Allow display over other apps". Due alerts
+  show as the card when "Reading notifications" is on.
+- A repeating entry (a subscription on its day) is the same payment as
+  the bank's message a day or two later, and a message with no account
+  digits matches an entry saved on another account in that currency.
+- The spending file and the Google Sheet have a Reference column; the
+  spending file has the bank's message too.
 
 NEW IN VERSION 38
 - One payment, one entry. The same payment told by the bank's app, Google
