@@ -15,7 +15,7 @@ try:
     c=b.new_context(viewport={'width':360,'height':740},has_touch=True,device_scale_factor=2); c.add_init_script(NATIVE+SEED)
     pg=c.new_page(); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type in('error','warning') and 'Failed to load resource' not in m.text else None); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
     pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); E=pg.evaluate
-    pg.click('#nav button[data-id="dates"]'); ok('Dues has four views',pg.locator('#app button[data-act="dview"]').count()==4)
+    pg.click('#nav button[data-id="dates"]'); ok('Dues has five views (with Notes)',pg.locator('#app button[data-act="dview"]').count()==5)
     # subscription with auto renew, payment recorded now
     pg.click('button[data-act="dview"][data-id="subs"]'); pg.click('#app button[data-act="addSub"]')
     pg.fill('#f_name','Netflix'); pg.fill('#f_plan','Premium'); pg.fill('#f_price','55'); pg.select_option('#f_cur','QAR'); pg.select_option('#f_cyc','monthly'); pg.fill('#f_start',E('plus(-25)')); pg.select_option('#f_pay','a2'); pg.select_option('#f_rec','1')

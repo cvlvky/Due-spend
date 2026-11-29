@@ -233,3 +233,22 @@ body:has(.selbar) .fab2{display:none}
 .tchome .hbl{gap:10px}.tchome .hbl+.hbl{margin-top:4px}
 .tcchk{display:flex!important;gap:10px;align-items:center;margin:8px 0;font-weight:500}.tcchk input,.tcimp input{flex:0 0 auto;margin:0;min-height:0;height:20px;width:20px!important}
 .tcimp{cursor:pointer;justify-content:flex-start!important;gap:12px}
+/* v42: one row per payment in Payment review */
+.pralso{margin-top:6px;display:flex;flex-direction:column;gap:4px}.pralso>small{color:var(--mute)}.pralso details summary{font-size:12.5px;color:var(--pri);cursor:pointer}.pralso details .hbl{align-items:center;gap:8px;margin-top:6px}
+/* v42: five views on the Dues tab */
+.seg5{display:grid!important;grid-template-columns:repeat(6,1fr);gap:6px}.seg5 button{grid-column:span 2}.seg5 button:nth-child(n+4){grid-column:span 3}
+/* v42: notes */
+.ntgrid{columns:2;column-gap:8px}.ntc{break-inside:avoid;display:block;margin:0 0 8px;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--nc,var(--line)) 55%,var(--line));background:color-mix(in srgb,var(--nc,var(--card)) 20%,var(--card));cursor:pointer;overflow-wrap:anywhere}
+.ntc.plain{background:var(--card);border-color:var(--line)}.ntc b{display:block;font-size:15px;line-height:1.3}.ntc p{margin:4px 0 0;font-size:13.5px;white-space:pre-line;color:var(--ink)}
+.ntc ul{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}.ntc li{margin:2px 0}.ntc li.d{text-decoration:line-through;opacity:.6}.ntc li.more{color:var(--mute)}.ntc small{display:block;margin-top:6px;color:var(--mute);font-size:12px}
+.ntc:active{transform:scale(.98)}.ntt{font-size:18px;font-weight:700;margin-bottom:8px}#nt_x{width:100%;font:inherit}
+.ntit{display:flex;align-items:center;gap:8px;margin:6px 0}.ntit input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;margin:0}.ntit input[type=text]{flex:1;margin:0}.ntit .btn{flex:0 0 auto;padding:6px 10px}
+.ntcols{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 10px}.ntcol{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:var(--nc,var(--card));cursor:pointer;padding:0}.ntcol.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}
+.nthome .hbl{align-items:center;margin-bottom:4px}.ntrow{display:flex;flex-direction:column;padding:8px 10px;margin-top:6px;border-radius:12px;border-left:4px solid var(--nc,var(--line));background:color-mix(in srgb,var(--nc,var(--card)) 14%,var(--card));cursor:pointer}.ntrow small{color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdots .n,.tcleg .ln{background:#e2b93b}.tcr.k-note{border-left-color:#e2b93b}
+/* v42: tools */
+.tools{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:4px 0 8px}.tool{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:96px}
+.tool span{font-size:24px;line-height:1}.tool b{font-size:14.5px}.tool small{font-size:12px;color:var(--mute);line-height:1.3}.tool:active{transform:scale(.97)}
+.toolf select{width:100%}.toolout{margin-top:12px}.tbig{font-size:26px;font-weight:800;color:var(--pri);line-height:1.2}
+.toolout .kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.toolout .kv span{color:var(--mute)}.toolout .kv b{text-align:right}
+.toolout .clk span,.toolout .clk b{display:flex;flex-direction:column}.toolout .clk b{font-size:18px}.toolout .clk small{font-size:12px;color:var(--mute);font-weight:400}

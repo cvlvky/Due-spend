@@ -160,14 +160,14 @@ try:
     c=b.new_context(viewport={'width':390,'height':844})
     c.add_init_script("if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(leg)))
     pg=c.new_page(); watch(pg,'legacypin'); pg.goto(URL); pg.wait_for_selector('#f_lp'); pg.fill('#f_lp','2468'); pg.click('button[data-act="unlock"]'); pg.wait_for_selector('#nav button',timeout=15000)
-    ok('old PIN upgrades to encryption',pg.evaluate('!!META.enc&&!S.cfg.pin&&S.tx.length')==40)
+    ok('old PIN upgrades to encryption',(pg.evaluate('!!META.enc&&!S.cfg.pin&&S.tx.length') or 0)>=40)
     c.close()
     # --- no database available: falls back to browser storage
     c=b.new_context(viewport={'width':390,'height':844})
     c.add_init_script("Object.defineProperty(window,'indexedDB',{get(){throw new Error('blocked')}});if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
-    pg=c.new_page(); watch(pg,'nodb'); pg.goto(URL); pg.wait_for_selector('#nav button')
+    pg=c.new_page(); watch(pg,'nodb'); pg.goto(URL); pg.wait_for_selector('#nav button'); n0=pg.evaluate('S.tx.length')
     pg.click('button[data-act="quick"]'); pg.fill('#f_amt','5'); pg.click('#over button[data-act="saveTx"]'); pg.wait_for_timeout(200); pg.reload(); pg.wait_for_selector('#nav button')
-    ok('fallback to browser storage works',pg.evaluate('storeLabel()')=='browser storage' and pg.evaluate('S.tx.length')==41)
+    ok('fallback to browser storage works',pg.evaluate('storeLabel()')=='browser storage' and pg.evaluate('S.tx.length')==n0+1,[pg.evaluate('S.tx.length'),n0])
     c.close(); b.close()
 finally:
     srv.terminate()

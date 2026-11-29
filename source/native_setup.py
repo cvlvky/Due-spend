@@ -673,8 +673,32 @@ public class DueNativePlugin extends Plugin {
             .putString("plan", call.getString("plan", "{}"))
             .putString("attn", call.getString("attn", ""))
             .apply();
+        /* the month for the calendar widget and the pinned notes, when the app sends them */
+        String cal = call.getString("cal"), notes = call.getString("notes");
+        SharedPreferences.Editor e = getContext().getSharedPreferences("due_widget", Context.MODE_PRIVATE).edit();
+        if (cal != null && !cal.isEmpty()) e.putString("cal", cal);
+        if (notes != null && !notes.isEmpty()) e.putString("notes", notes);
+        e.apply();
         DueWidget.refresh(getContext());
         call.resolve();
+    }
+
+    /** Share a note or any text to WhatsApp, mail and other apps. */
+    @PluginMethod
+    public void shareText(PluginCall call) {
+        try {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_TEXT, call.getString("text", ""));
+            String t = call.getString("title", "");
+            if (t != null && !t.isEmpty()) i.putExtra(Intent.EXTRA_SUBJECT, t);
+            Intent ch = Intent.createChooser(i, t == null || t.isEmpty() ? "Share" : t);
+            ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(ch);
+            call.resolve();
+        } catch (Exception ex) {
+            call.reject("Couldn’t share");
+        }
     }
 
     /** Speech to text through the phone's own voice typing screen (no microphone permission needed). */
@@ -1348,6 +1372,12 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.text.SimpleDateFormat;
@@ -1357,19 +1387,40 @@ import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Today's plan on the home screen. The app writes a week of days ahead, so the widget stays right after midnight
-    and drops what is over, even when the app isn't opened. */
+/** Today's plan on the home screen, then what is coming up. The app writes a week of days ahead, so the widget
+    stays right after midnight and drops what is over, even when the app isn't opened. Bigger text; on a small
+    widget fewer lines are shown instead of cutting words. */
 public class DueWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        for (int id : ids) manager.updateAppWidget(id, build(context));
+        for (int id : ids) manager.updateAppWidget(id, build(context, height(manager, id)));
     }
 
-    static RemoteViews build(Context c) {
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+        try { manager.updateAppWidget(id, build(context, height(manager, id))); } catch (Exception ignored) {}
+    }
+
+    /** The widget's height on the screen in dp (0 when the launcher doesn't say). */
+    static int height(AppWidgetManager m, int id) {
+        try {
+            Bundle o = m.getAppWidgetOptions(id);
+            return o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    static RemoteViews build(Context c) { return build(c, 0); }
+
+    static RemoteViews build(Context c, int h) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.due_widget);
         SharedPreferences p = c.getSharedPreferences("due_widget", Context.MODE_PRIVATE);
-        String head = p.getString("l1", "Personal Diary"), money = p.getString("l2", "Open the app once to fill this in"), plan = p.getString("l3", ""), next = "", attn = p.getString("attn", ""), label = "";
+        String head = p.getString("l1", "Personal Diary"), money = p.getString("l2", "Open the app once to fill this in"), plan = p.getString("l3", ""), attn = p.getString("attn", ""), label = "", upLabel = "";
+        CharSequence up = "";
+        int planMax = h <= 0 ? 5 : h < 200 ? 2 : h < 260 ? 3 : h < 330 ? 4 : 6;
+        int upMax = h <= 0 ? 3 : h < 200 ? 0 : h < 260 ? 1 : h < 330 ? 3 : 5;
         try {
             JSONObject j = new JSONObject(p.getString("plan", "{}"));
             JSONObject days = j.optJSONObject("days");
@@ -1384,21 +1435,43 @@ public class DueWidget extends AppWidgetProvider {
                     int nowMin = Math.max(0, k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE) - 30);
                     JSONArray it = d.optJSONArray("items");
                     StringBuilder b = new StringBuilder();
-                    int shown = 0, past = 0;
+                    int shown = 0, past = 0, left = 0;
                     for (int i = 0; it != null && i < it.length(); i++) {
                         JSONObject o = it.optJSONObject(i);
                         if (o == null) continue;
                         String t = o.optString("t", "");
                         if (t.length() == 5) {
-                            int m = Integer.parseInt(t.substring(0, 2)) * 60 + Integer.parseInt(t.substring(3));
-                            if (m < nowMin) { past++; continue; }
+                            try {
+                                int m = Integer.parseInt(t.substring(0, 2)) * 60 + Integer.parseInt(t.substring(3));
+                                if (m < nowMin) { past++; continue; }
+                            } catch (Exception ignored) {}
                         }
+                        if (shown >= planMax) { left++; continue; }
                         if (shown > 0) b.append("\n");
                         b.append(o.optString("x", ""));
                         shown++;
                     }
-                    plan = shown > 0 ? b.toString() : past > 0 ? d.optString("over", "All done for today ✓") : d.optString("none", "Nothing planned for today");
-                    next = d.optString("next", "");
+                    if (left > 0) b.append("\n+").append(left).append(" more today");
+                    plan = shown > 0 ? b.toString() : past > 0 ? d.optString("over", "All done for today ✓") : d.optString("none", "Nothing planned today");
+                    JSONArray u = d.optJSONArray("up");
+                    if (u != null) {
+                        SpannableStringBuilder s = new SpannableStringBuilder();
+                        int n = 0;
+                        for (int i = 0; i < u.length() && n < upMax; i++) {
+                            JSONObject o = u.optJSONObject(i);
+                            if (o == null) continue;
+                            if (n > 0) s.append("\n");
+                            int a = s.length();
+                            s.append(o.optString("w", ""));
+                            s.setSpan(new StyleSpan(Typeface.BOLD), a, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            s.setSpan(new ForegroundColorSpan(0xFF8FE0C8), a, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                            s.append("  ").append(o.optString("x", ""));
+                            n++;
+                        }
+                        if (n > 0) { up = s; upLabel = j.optString("up", "COMING UP"); }
+                    } else if (upMax > 0) {
+                        up = d.optString("next", "");
+                    }
                 } else {
                     head = "Personal Diary";
                     plan = "Open the app to bring today’s plan up to date";
@@ -1412,10 +1485,12 @@ public class DueWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.w_plt, label.isEmpty() ? View.GONE : View.VISIBLE);
         v.setTextViewText(R.id.w_l3, plan);
         v.setViewVisibility(R.id.w_l3, plan.isEmpty() ? View.GONE : View.VISIBLE);
-        v.setTextViewText(R.id.w_next, next);
-        v.setViewVisibility(R.id.w_next, next.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.w_upt, upLabel);
+        v.setViewVisibility(R.id.w_upt, upLabel.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.w_next, up);
+        v.setViewVisibility(R.id.w_next, up.length() == 0 ? View.GONE : View.VISIBLE);
         v.setTextViewText(R.id.w_attn, attn);
-        v.setViewVisibility(R.id.w_attn, attn.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.w_attn, attn.isEmpty() || (h > 0 && h < 200) ? View.GONE : View.VISIBLE);
         v.setOnClickPendingIntent(R.id.w_mic, open(c, 4, "voice"));
         v.setOnClickPendingIntent(R.id.w_root, open(c, 0, null));
         v.setOnClickPendingIntent(R.id.w_l1, open(c, 5, "today"));
@@ -1428,7 +1503,8 @@ public class DueWidget extends AppWidgetProvider {
         return v;
     }
 
-    private static PendingIntent open(Context c, int request, String add) {
+    /** Opens the app; "add" says where (a day, a note, Payment review). Each request number is its own tap. */
+    static PendingIntent open(Context c, int request, String add) {
         Intent i = new Intent(c, MainActivity.class);
         i.setAction("com.personaldiary.app.WIDGET_" + request);
         i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -1440,7 +1516,254 @@ public class DueWidget extends AppWidgetProvider {
         try {
             AppWidgetManager m = AppWidgetManager.getInstance(c);
             int[] ids = m.getAppWidgetIds(new ComponentName(c, DueWidget.class));
+            for (int id : ids) m.updateAppWidget(id, build(c, height(m, id)));
+        } catch (Exception ignored) {}
+        DueCalWidget.refresh(c);
+        DueNotesWidget.refresh(c);
+    }
+}
+''')
+
+write(os.path.join(JAVA, "DueCalWidget.java"), r'''
+package com.personaldiary.app;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.view.View;
+import android.widget.RemoteViews;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** The month on the home screen: Tamil dates, holidays in red, and dots for festivals, reminders, birthdays,
+    dues and notes. Today is worked out on the phone, so the page turns at midnight without opening the app.
+    Tap a day to open it in the app; the arrows show other months. */
+public class DueCalWidget extends AppWidgetProvider {
+    static final int[] CELLS = {R.id.wc0, R.id.wc1, R.id.wc2, R.id.wc3, R.id.wc4, R.id.wc5, R.id.wc6, R.id.wc7, R.id.wc8, R.id.wc9, R.id.wc10, R.id.wc11, R.id.wc12, R.id.wc13, R.id.wc14, R.id.wc15, R.id.wc16, R.id.wc17, R.id.wc18, R.id.wc19, R.id.wc20, R.id.wc21, R.id.wc22, R.id.wc23, R.id.wc24, R.id.wc25, R.id.wc26, R.id.wc27, R.id.wc28, R.id.wc29, R.id.wc30, R.id.wc31, R.id.wc32, R.id.wc33, R.id.wc34, R.id.wc35, R.id.wc36, R.id.wc37, R.id.wc38, R.id.wc39, R.id.wc40, R.id.wc41};
+    static final int[] HEADS = {R.id.wh0, R.id.wh1, R.id.wh2, R.id.wh3, R.id.wh4, R.id.wh5, R.id.wh6};
+    static final String ACT = "com.personaldiary.app.CAL_";
+
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        SharedPreferences p = c.getSharedPreferences("due_widget", Context.MODE_PRIVATE);
+        /* back to this month a while after looking at another one */
+        if (p.getInt("cal_off", 0) != 0 && System.currentTimeMillis() - p.getLong("cal_at", 0) > 10 * 60000L) p.edit().putInt("cal_off", 0).apply();
+        for (int id : ids) m.updateAppWidget(id, build(c));
+    }
+
+    @Override
+    public void onReceive(Context c, Intent i) {
+        String a = i == null ? null : i.getAction();
+        if (a != null && a.startsWith(ACT)) {
+            SharedPreferences p = c.getSharedPreferences("due_widget", Context.MODE_PRIVATE);
+            int off = p.getInt("cal_off", 0);
+            if (a.endsWith("PREV")) off = Math.max(-1, off - 1);
+            else if (a.endsWith("NEXT")) off = Math.min(4, off + 1);
+            else off = 0;
+            p.edit().putInt("cal_off", off).putLong("cal_at", System.currentTimeMillis()).apply();
+            refresh(c);
+            return;
+        }
+        super.onReceive(c, i);
+    }
+
+    static String iso(Calendar k) {
+        return String.format(Locale.US, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
+    }
+
+    static void dot(SpannableStringBuilder b, int color) {
+        int a = b.length();
+        b.append("●");
+        b.setSpan(new ForegroundColorSpan(color), a, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    static RemoteViews build(Context c) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.due_cal_widget);
+        SharedPreferences p = c.getSharedPreferences("due_widget", Context.MODE_PRIVATE);
+        JSONObject j;
+        try { j = new JSONObject(p.getString("cal", "{}")); } catch (Exception e) { j = new JSONObject(); }
+        JSONObject days = j.optJSONObject("d"), mt = j.optJSONObject("mt"), ft = j.optJSONObject("ft");
+        JSONArray wk = j.optJSONArray("wk");
+        int off = p.getInt("cal_off", 0);
+        Calendar now = Calendar.getInstance();
+        String today = iso(now);
+        Calendar m = Calendar.getInstance();
+        m.set(Calendar.DAY_OF_MONTH, 1);
+        m.add(Calendar.MONTH, off);
+        String mk = String.format(Locale.US, "%04d-%02d", m.get(Calendar.YEAR), m.get(Calendar.MONTH) + 1);
+        v.setTextViewText(R.id.wc_title, new SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(m.getTime()));
+        String sub = mt != null ? mt.optString(mk, "") : "";
+        v.setTextViewText(R.id.wc_sub, sub);
+        v.setViewVisibility(R.id.wc_sub, sub.isEmpty() ? View.GONE : View.VISIBLE);
+        for (int i = 0; i < 7; i++) v.setTextViewText(HEADS[i], wk != null && wk.length() == 7 ? wk.optString(i, "") : "MTWTFSS".substring(i, i + 1));
+        int lead = (m.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+        int month = m.get(Calendar.MONTH), dim = m.getActualMaximum(Calendar.DAY_OF_MONTH);
+        Calendar d = (Calendar) m.clone();
+        d.add(Calendar.DAY_OF_MONTH, -lead);
+        for (int i = 0; i < CELLS.length; i++) {
+            String id = iso(d);
+            boolean in = d.get(Calendar.MONTH) == month, isToday = id.equals(today);
+            JSONArray info = days != null ? days.optJSONArray(id) : null;
+            String ta = info != null ? info.optString(0, "") : "", fl = info != null ? info.optString(1, "") : "";
+            boolean hol = fl.indexOf('h') >= 0;
+            SpannableStringBuilder b = new SpannableStringBuilder(String.valueOf(d.get(Calendar.DAY_OF_MONTH)));
+            b.setSpan(new StyleSpan(Typeface.BOLD), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (in) {
+                b.append("\n");
+                int a = b.length();
+                b.append(ta.isEmpty() ? " " : ta);
+                if (fl.indexOf('o') >= 0) b.append("○");
+                else if (fl.indexOf('a') >= 0) b.append("●");
+                b.setSpan(new RelativeSizeSpan(0.62f), a, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                b.setSpan(new ForegroundColorSpan(isToday ? 0xFF0F6B5C : 0xFFBFE5DA), a, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                SpannableStringBuilder dots = new SpannableStringBuilder();
+                int n = 0;
+                if (fl.indexOf('f') >= 0 && n++ < 3) dot(dots, isToday ? 0xFFC77700 : 0xFFFFD166);
+                if (fl.indexOf('r') >= 0 && n++ < 3) dot(dots, isToday ? 0xFF2F6FDB : 0xFF9CC8FF);
+                if (fl.indexOf('b') >= 0 && n++ < 3) dot(dots, isToday ? 0xFFC2367A : 0xFFFF9CCB);
+                if (fl.indexOf('d') >= 0 && n++ < 3) dot(dots, isToday ? 0xFF0F6B5C : 0xFFFFFFFF);
+                if (fl.indexOf('n') >= 0 && n++ < 3) dot(dots, isToday ? 0xFF9A7B00 : 0xFFFFE680);
+                if (dots.length() > 0) {
+                    b.append("\n");
+                    int s = b.length();
+                    b.append(dots);
+                    b.setSpan(new RelativeSizeSpan(0.5f), s, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+            v.setTextViewText(CELLS[i], b);
+            v.setTextColor(CELLS[i], !in ? 0xFF6FA597 : isToday ? 0xFF0F6B5C : hol ? 0xFFFFB4A8 : 0xFFFFFFFF);
+            v.setInt(CELLS[i], "setBackgroundResource", isToday ? R.drawable.due_cal_today : 0);
+            v.setOnClickPendingIntent(CELLS[i], DueWidget.open(c, 100 + i, "day:" + id));
+            d.add(Calendar.DAY_OF_MONTH, 1);
+        }
+        v.setViewVisibility(R.id.wr5, lead + dim > 35 ? View.VISIBLE : View.GONE);
+        JSONObject f = ft != null ? ft.optJSONObject(today) : null;
+        String a = f != null ? f.optString("a", "") : "", b2 = f != null ? f.optString("b", "") : "";
+        if (a.isEmpty()) a = new SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH).format(now.getTime());
+        v.setTextViewText(R.id.wc_foot, a);
+        v.setTextViewText(R.id.wc_foot2, b2);
+        v.setViewVisibility(R.id.wc_foot2, b2.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setOnClickPendingIntent(R.id.wc_prev, nav(c, "PREV", 1));
+        v.setOnClickPendingIntent(R.id.wc_next, nav(c, "NEXT", 2));
+        v.setOnClickPendingIntent(R.id.wc_title, off == 0 ? DueWidget.open(c, 7, "cal") : nav(c, "TODAY", 3));
+        v.setOnClickPendingIntent(R.id.wc_sub, off == 0 ? DueWidget.open(c, 7, "cal") : nav(c, "TODAY", 3));
+        v.setOnClickPendingIntent(R.id.wc_foot, DueWidget.open(c, 8, "day:" + today));
+        v.setOnClickPendingIntent(R.id.wc_foot2, DueWidget.open(c, 8, "day:" + today));
+        return v;
+    }
+
+    private static PendingIntent nav(Context c, String what, int req) {
+        Intent i = new Intent(c, DueCalWidget.class);
+        i.setAction(ACT + what);
+        return PendingIntent.getBroadcast(c, 300 + req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    public static void refresh(Context c) {
+        try {
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
+            int[] ids = m.getAppWidgetIds(new ComponentName(c, DueCalWidget.class));
             for (int id : ids) m.updateAppWidget(id, build(c));
+        } catch (Exception ignored) {}
+    }
+}
+''')
+
+write(os.path.join(JAVA, "DueNotesWidget.java"), r'''
+package com.personaldiary.app;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.view.View;
+import android.widget.RemoteViews;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Pinned notes and checklists on the home screen, like sticky notes. Tap one to open it, + Note to write one. */
+public class DueNotesWidget extends AppWidgetProvider {
+    static final int[] ROWS = {R.id.wn0, R.id.wn1, R.id.wn2, R.id.wn3, R.id.wn4, R.id.wn5};
+
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        for (int id : ids) m.updateAppWidget(id, build(c, DueWidget.height(m, id)));
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle options) {
+        try { m.updateAppWidget(id, build(c, DueWidget.height(m, id))); } catch (Exception ignored) {}
+    }
+
+    static RemoteViews build(Context c, int h) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.due_notes_widget);
+        JSONObject j;
+        try { j = new JSONObject(c.getSharedPreferences("due_widget", Context.MODE_PRIVATE).getString("notes", "{}")); } catch (Exception e) { j = new JSONObject(); }
+        JSONArray L = j.optJSONArray("list");
+        int max = h <= 0 ? 4 : h < 170 ? 2 : h < 250 ? 3 : h < 330 ? 4 : 6, n = 0;
+        v.setTextViewText(R.id.wn_title, j.optString("title", "📝 Notes"));
+        for (int i = 0; i < ROWS.length; i++) {
+            JSONObject o = L != null && i < L.length() && i < max ? L.optJSONObject(i) : null;
+            if (o == null) { v.setViewVisibility(ROWS[i], View.GONE); continue; }
+            SpannableStringBuilder b = new SpannableStringBuilder();
+            int col = 0xFFB8A24A;
+            try { String cs = o.optString("c", ""); if (!cs.isEmpty()) col = Color.parseColor(cs); } catch (Exception ignored) {}
+            b.append("● ");
+            b.setSpan(new ForegroundColorSpan(col), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            int a = b.length();
+            b.append(o.optString("x", "Note"));
+            b.setSpan(new StyleSpan(Typeface.BOLD), a, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            String s = o.optString("s", "");
+            if (!s.isEmpty()) {
+                b.append("\n");
+                int k = b.length();
+                b.append(s);
+                b.setSpan(new RelativeSizeSpan(0.88f), k, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                b.setSpan(new ForegroundColorSpan(0xFF6B5A20), k, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            v.setTextViewText(ROWS[i], b);
+            v.setViewVisibility(ROWS[i], View.VISIBLE);
+            v.setOnClickPendingIntent(ROWS[i], DueWidget.open(c, 200 + i, "note:" + o.optString("id", "")));
+            n++;
+        }
+        int total = L == null ? 0 : L.length();
+        String more = total > n ? "+" + (total - n) + " more · tap to see all" : j.optString("more", "");
+        v.setTextViewText(R.id.wn_more, more);
+        v.setViewVisibility(R.id.wn_more, more.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.wn_empty, j.optString("empty", "No notes yet. Tap + Note to write one."));
+        v.setViewVisibility(R.id.wn_empty, n == 0 ? View.VISIBLE : View.GONE);
+        v.setOnClickPendingIntent(R.id.wn_root, DueWidget.open(c, 9, "notes"));
+        v.setOnClickPendingIntent(R.id.wn_title, DueWidget.open(c, 9, "notes"));
+        v.setOnClickPendingIntent(R.id.wn_more, DueWidget.open(c, 9, "notes"));
+        v.setOnClickPendingIntent(R.id.wn_add, DueWidget.open(c, 10, "note:new"));
+        return v;
+    }
+
+    public static void refresh(Context c) {
+        try {
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
+            int[] ids = m.getAppWidgetIds(new ComponentName(c, DueNotesWidget.class));
+            for (int id : ids) m.updateAppWidget(id, build(c, DueWidget.height(m, id)));
         } catch (Exception ignored) {}
     }
 }
@@ -1913,6 +2236,8 @@ public class DuePay {
             if (!"mail".equals(pkg) && !p.getBoolean("apps", true)) return;
             JSONObject done = new JSONObject(p.getString("done", "{}"));
             if (done.has(id)) return;
+            /* the same alert shown again (the app updates or re-posts it): it was asked about already */
+            if (new JSONObject(p.getString("nids", "{}")).has(id) || new JSONObject(p.getString("dup", "{}")).has(id)) return;
             if (oldMsg(text)) return;
             JSONObject o = parse(text, pkg, title);
             if (o == null) return;
@@ -1925,11 +2250,16 @@ public class DuePay {
             for (int i = 0; i < rec.length(); i++) {
                 JSONObject r = rec.getJSONObject(i);
                 if (now - r.optLong("t") > 36 * 3600000L) continue;
+                if (id.equals(r.optString("id"))) return;
                 keep.put(r);
-                String rl4 = r.optString("l4", "");
+                String rl4 = r.optString("l4", ""), rpy = r.optString("py", "");
+                /* the same app telling the same payment twice within a few minutes (a wallet that updates its alert)
+                   is one payment; two real buys at one shop are minutes apart and still asked */
+                boolean samePkg = r.optString("pkg").equals(pkg == null ? "" : pkg), fresh = now - r.optLong("t") < 10 * 60000L;
+                boolean shop = samePkg ? fresh && !py.isEmpty() && !rpy.isEmpty() && sameShop(py, rpy) : sameShop(py, rpy);
                 if (dupOf == null && Math.abs(r.optDouble("a") - amt) < 0.005 && r.optString("k").equals(kind)
                     && (cur.isEmpty() || r.optString("c").isEmpty() || r.optString("c").equals(cur))
-                    && ("tr".equals(kind) || ((l4.isEmpty() || rl4.isEmpty() || rl4.equals(l4)) && !r.optString("pkg").equals(pkg) && sameShop(py, r.optString("py", ""))))) dupOf = r.optString("id");
+                    && ("tr".equals(kind) ? (!samePkg || fresh) : ((l4.isEmpty() || rl4.isEmpty() || rl4.equals(l4)) && shop))) dupOf = r.optString("id");
             }
             if (dupOf != null) {
                 JSONObject links = new JSONObject(p.getString("dup", "{}"));
@@ -2410,43 +2740,129 @@ write(os.path.join(RES, "layout/due_widget.xml"), '''
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="12dp" android:paddingBottom="12dp"
+    android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="14dp" android:paddingBottom="14dp"
     android:background="@drawable/due_widget_bg">
     <TextView android:id="@+id/w_l1" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Personal Diary" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold"
+        android:text="Personal Diary" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold"
         android:maxLines="1" android:ellipsize="end" />
     <TextView android:id="@+id/w_l2" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="" android:textColor="#CDEEE4" android:textSize="12.5sp" android:maxLines="1" android:ellipsize="end" />
+        android:layout_marginTop="2dp" android:text="Safe to spend and today’s plan" android:textColor="#CDEEE4" android:textSize="15sp" android:maxLines="1" android:ellipsize="end" />
     <TextView android:id="@+id/w_plt" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="8dp" android:text="TODAY" android:textColor="#8FE0C8" android:textSize="10.5sp" android:textStyle="bold"
-        android:letterSpacing="0.08" android:maxLines="1" android:visibility="gone" />
+        android:layout_marginTop="10dp" android:text="TODAY’S PLAN" android:textColor="#8FE0C8" android:textSize="12.5sp" android:textStyle="bold"
+        android:letterSpacing="0.08" android:maxLines="1" />
     <TextView android:id="@+id/w_l3" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="2dp" android:text="" android:textColor="#FFFFFF" android:textSize="13.5sp"
-        android:lineSpacingExtra="3dp" android:maxLines="6" android:ellipsize="end" android:visibility="gone" />
+        android:layout_marginTop="3dp" android:text="Nothing planned today" android:textColor="#FFFFFF" android:textSize="17sp"
+        android:lineSpacingExtra="4dp" android:maxLines="7" android:ellipsize="end" />
+    <TextView android:id="@+id/w_upt" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:text="COMING UP" android:textColor="#8FE0C8" android:textSize="12.5sp" android:textStyle="bold"
+        android:letterSpacing="0.08" android:maxLines="1" android:visibility="gone" />
     <TextView android:id="@+id/w_next" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="6dp" android:text="" android:textColor="#CDEEE4" android:textSize="12.5sp"
-        android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+        android:layout_marginTop="3dp" android:text="" android:textColor="#E8F6F1" android:textSize="15sp"
+        android:lineSpacingExtra="3dp" android:maxLines="6" android:ellipsize="end" android:visibility="gone" />
     <TextView android:id="@+id/w_attn" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="4dp" android:text="" android:textColor="#FFD98A" android:textSize="12.5sp"
+        android:layout_marginTop="8dp" android:text="" android:textColor="#FFD98A" android:textSize="14.5sp"
         android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
     <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="horizontal" android:layout_marginTop="8dp">
+        android:orientation="horizontal" android:layout_marginTop="10dp">
         <TextView android:id="@+id/w_out" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:gravity="center" android:padding="8dp" android:text="+ Expense" android:textColor="#0F6B5C"
-            android:textSize="13sp" android:textStyle="bold" android:background="@drawable/due_widget_btn" />
+            android:gravity="center" android:paddingTop="10dp" android:paddingBottom="10dp" android:text="+ Expense" android:textColor="#0F6B5C"
+            android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:background="@drawable/due_widget_btn" />
         <TextView android:id="@+id/w_in" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:layout_marginStart="6dp" android:gravity="center" android:padding="8dp" android:text="+ Income"
-            android:textColor="#0F6B5C" android:textSize="13sp" android:textStyle="bold" android:background="@drawable/due_widget_btn" />
+            android:layout_marginStart="6dp" android:gravity="center" android:paddingTop="10dp" android:paddingBottom="10dp" android:text="+ Income"
+            android:textColor="#0F6B5C" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:background="@drawable/due_widget_btn" />
         <TextView android:id="@+id/w_sms" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:layout_marginStart="6dp" android:gravity="center" android:padding="8dp" android:text="Bank SMS"
-            android:textColor="#0F6B5C" android:textSize="13sp" android:textStyle="bold" android:background="@drawable/due_widget_btn" />
+            android:layout_marginStart="6dp" android:gravity="center" android:paddingTop="10dp" android:paddingBottom="10dp" android:text="Bank SMS"
+            android:textColor="#0F6B5C" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:background="@drawable/due_widget_btn" />
         <TextView android:id="@+id/w_mic" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="6dp" android:gravity="center" android:paddingTop="8dp" android:paddingBottom="8dp"
-            android:paddingStart="12dp" android:paddingEnd="12dp" android:text="&#x1F3A4;" android:textColor="#0F6B5C"
-            android:textSize="13sp" android:background="@drawable/due_widget_btn" android:contentDescription="Add by voice" />
+            android:layout_marginStart="6dp" android:gravity="center" android:paddingTop="10dp" android:paddingBottom="10dp"
+            android:paddingStart="14dp" android:paddingEnd="14dp" android:text="&#x1F3A4;" android:textColor="#0F6B5C"
+            android:textSize="15sp" android:background="@drawable/due_widget_btn" android:contentDescription="Add by voice" />
     </LinearLayout>
 </LinearLayout>
+''')
+
+def cal_layout():
+    days = [str(i + 1) if i < 30 else "" for i in range(42)]
+    heads = "".join('\n        <TextView android:id="@+id/wh%d" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="%s" android:textColor="#8FE0C8" android:textSize="12.5sp" android:textStyle="bold" />' % (i, "MTWTFSS"[i]) for i in range(7))
+    rows = ""
+    for r in range(6):
+        cells = "".join('\n        <TextView android:id="@+id/wc%d" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="1dp" android:gravity="center" android:text="%s" android:textColor="#FFFFFF" android:textSize="16sp" android:lineSpacingMultiplier="0.85" android:includeFontPadding="false" android:maxLines="3" />' % (r * 7 + k, days[r * 7 + k]) for k in range(7))
+        rows += '\n    <LinearLayout android:id="@+id/wr%d" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">%s\n    </LinearLayout>' % (r, cells)
+    return '''<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wc_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="@drawable/due_widget_bg">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/wc_prev" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingStart="10dp" android:paddingEnd="14dp" android:paddingTop="4dp" android:paddingBottom="4dp"
+            android:text="&#x2039;" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" android:contentDescription="Previous month" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+            <TextView android:id="@+id/wc_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+                android:text="Calendar" android:textColor="#FFFFFF" android:textSize="19sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/wc_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+                android:text="Tamil dates · holidays · festivals" android:textColor="#CDEEE4" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+        <TextView android:id="@+id/wc_next" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingStart="14dp" android:paddingEnd="10dp" android:paddingTop="4dp" android:paddingBottom="4dp"
+            android:text="&#x203A;" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" android:contentDescription="Next month" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">''' + heads + '''
+    </LinearLayout>''' + rows + '''
+    <TextView android:id="@+id/wc_foot" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+        android:text="" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/wc_foot2" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="" android:textColor="#CDEEE4" android:textSize="13.5sp" android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
+</LinearLayout>
+'''
+write(os.path.join(RES, "layout/due_cal_widget.xml"), cal_layout())
+
+def notes_layout():
+    rows = "".join('''
+    <TextView android:id="@+id/wn%d" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="9dp" android:paddingBottom="9dp" android:background="@drawable/due_notes_row"
+        android:text="" android:textColor="#3B3415" android:textSize="16sp" android:lineSpacingExtra="2dp" android:maxLines="3" android:ellipsize="end" android:visibility="gone" />''' % i for i in range(6))
+    return '''<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wn_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="14dp" android:background="@drawable/due_notes_bg">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/wn_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="&#x1F4DD; Notes" android:textColor="#5A4A12" android:textSize="19sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/wn_add" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@drawable/due_notes_btn"
+            android:text="+ Note" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+    </LinearLayout>''' + rows + '''
+    <TextView android:id="@+id/wn_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
+        android:text="Shopping lists, ideas and things to remember. Pin a note to see it here." android:textColor="#6B5A20" android:textSize="15sp" />
+    <TextView android:id="@+id/wn_more" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:text="" android:textColor="#6B5A20" android:textSize="14sp" android:visibility="gone" />
+</LinearLayout>
+'''
+write(os.path.join(RES, "layout/due_notes_widget.xml"), notes_layout())
+write(os.path.join(RES, "drawable/due_cal_today.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFF" /><corners android:radius="12dp" />
+</shape>
+''')
+write(os.path.join(RES, "drawable/due_notes_bg.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFF4CC" /><corners android:radius="20dp" />
+</shape>
+''')
+write(os.path.join(RES, "drawable/due_notes_row.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFDF4" /><corners android:radius="12dp" />
+</shape>
+''')
+write(os.path.join(RES, "drawable/due_notes_btn.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#8A6D12" /><corners android:radius="14dp" />
+</shape>
 ''')
 write(os.path.join(RES, "drawable/due_widget_bg.xml"), '''
 <?xml version="1.0" encoding="utf-8"?>
@@ -2464,8 +2880,25 @@ write(os.path.join(RES, "xml/due_widget_info.xml"), '''
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp" android:minHeight="180dp" android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/due_widget" android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen" />
+    android:targetCellWidth="4" android:targetCellHeight="3"
+    android:initialLayout="@layout/due_widget" android:previewLayout="@layout/due_widget" android:resizeMode="horizontal|vertical"
+    android:description="@string/ds_w_main" android:widgetCategory="home_screen" />
+''')
+write(os.path.join(RES, "xml/due_cal_widget_info.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp" android:minHeight="250dp" android:updatePeriodMillis="1800000"
+    android:targetCellWidth="4" android:targetCellHeight="4"
+    android:initialLayout="@layout/due_cal_widget" android:previewLayout="@layout/due_cal_widget" android:resizeMode="horizontal|vertical"
+    android:description="@string/ds_w_cal" android:widgetCategory="home_screen" />
+''')
+write(os.path.join(RES, "xml/due_notes_widget_info.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp" android:minHeight="110dp" android:updatePeriodMillis="1800000"
+    android:targetCellWidth="3" android:targetCellHeight="2"
+    android:initialLayout="@layout/due_notes_widget" android:previewLayout="@layout/due_notes_widget" android:resizeMode="horizontal|vertical"
+    android:description="@string/ds_w_notes" android:widgetCategory="home_screen" />
 ''')
 write(os.path.join(RES, "values/due_strings.xml"), '''
 <?xml version="1.0" encoding="utf-8"?>
@@ -2473,6 +2906,9 @@ write(os.path.join(RES, "values/due_strings.xml"), '''
     <string name="ds_add_out">Add expense</string>
     <string name="ds_add_in">Add income</string>
     <string name="ds_add_sms">Paste bank SMS</string>
+    <string name="ds_w_main">Today’s plan, what’s coming up, safe to spend and quick add</string>
+    <string name="ds_w_cal">The month with Tamil dates, holidays, festivals, reminders and birthdays</string>
+    <string name="ds_w_notes">Pinned notes and checklists</string>
 </resources>
 ''')
 
@@ -2530,6 +2966,20 @@ edit(MAN, '''        <provider
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/due_widget_info" />
+        </receiver>
+
+        <receiver android:name=".DueCalWidget" android:exported="true" android:label="Diary calendar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/due_cal_widget_info" />
+        </receiver>
+
+        <receiver android:name=".DueNotesWidget" android:exported="true" android:label="Diary notes">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/due_notes_widget_info" />
         </receiver>
 
         <provider

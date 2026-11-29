@@ -27,7 +27,7 @@ try:
   ok('each day has its Tamil date; Karthigai 1 is marked',E('document.querySelector(\'.tcd[data-id="2026-11-17"] small\').textContent')=="Kart 1" and E('document.querySelector(\'.tcd[data-id="2026-11-18"] small\').textContent')=="2")
   ok('Deepavali in red (a Tamil Nadu holiday), the birthday has a dot',E('document.querySelector(\'.tcd[data-id="2026-11-08"]\').classList.contains("hol")') and E('!!document.querySelector(\'.tcd[data-id="2026-11-30"] .tdots .b\')'))
   ok('the full moon is marked',"○" in E('document.querySelector(\'.tcd[data-id="2026-11-24"] small\').textContent'))
-  ok('four tabs: Dues, Reminders, Subscriptions, Documents',E('[...document.querySelectorAll(".seg4 [data-act=dview]")].map(b=>b.dataset.id).join(",")')=="dues,rem,subs,docs")
+  ok('five tabs: Dues, Reminders, Notes, Subscriptions, Documents',E('[...document.querySelectorAll(".seg5 [data-act=dview]")].map(b=>b.dataset.id).join(",")')=="dues,rem,notes,subs,docs")
   pg.click('.tcd[data-id="2026-11-24"]');pg.wait_for_timeout(300);t=pg.inner_text('#over')
   ok('tap a day: Tamil date, festival, tithi, star and Rahu kalam',"Karthigai 8" in t and "Karthigai Deepam" in t and "Rahu kalam" in t and "Pournami" in t and "Times for Doha" in t,t[:500])
   pg.click('#over .x')
