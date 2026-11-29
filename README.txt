@@ -1,4 +1,24 @@
-PERSONAL DIARY (version 42, formerly Due & Spend)
+PERSONAL DIARY (version 43, formerly Due & Spend)
+
+NEW IN VERSION 43
+- Arrange the app (Settings, then Arrange the app; or hold any Home
+  button): drag the handle to put Home buttons, Home cards, the bottom
+  tabs, the Dues views and the tools in your own order, and untick what
+  you don't use to hide it. Nothing is deleted; "Back to the usual layout"
+  undoes it all.
+- Google Calendar: your reminders, appointments, birthdays, dues and notes
+  with a day go into a calendar of the Google account you choose on the
+  phone (Dues calendar, then Google; or Settings). Google Calendar then
+  shows them on every device. Changes are sent by themselves; events you
+  make yourself are never touched, and one tap takes the app's events out.
+  Festivals, holidays and fasting days can go in too.
+- Your phone calendar's events can also show in the app's calendar, day
+  view, Home and widgets.
+- Countdowns: days left to a trip home, an exam or a birthday, on Home.
+- Habits: tick daily habits on Home and keep a streak.
+- New widgets: Tamil panchangam (Tamil date, tithi, star, Rahu kalam,
+  Yamagandam, sunrise) and a one-tap Add expense button.
+- Speak a note instead of typing it (🎤 in the note).
 
 NEW IN VERSION 42
 - One payment, one alert. When the same payment is told by a bank SMS, the
