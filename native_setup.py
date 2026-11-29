@@ -868,6 +868,33 @@ public class DueNativePlugin extends Plugin {
         }
     }
 
+    /** "Display over other apps", where the pop-up card is allowed. */
+    @PluginMethod
+    public void ovlSettings(PluginCall call) {
+        try {
+            android.content.Intent i;
+            if (Build.VERSION.SDK_INT >= 23) {
+                i = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getContext().getPackageName()));
+            } else {
+                i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getContext().getPackageName()));
+            }
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not open the settings");
+        }
+    }
+
+    @PluginMethod
+    public void ovlSet(PluginCall call) {
+        DuePopup.set(getContext(), Boolean.TRUE.equals(call.getBoolean("on", true)));
+        JSObject r = new JSObject();
+        r.put("ovl", DuePopup.allowed(getContext()));
+        r.put("ovlOn", DuePopup.wanted(getContext()));
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void openNotifSettings(PluginCall call) {
         try {
@@ -1346,7 +1373,8 @@ public class DueNotifListener extends NotificationListenerService {
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         try {
-            if (sbn == null || getPackageName().equals(sbn.getPackageName())) return;
+            if (sbn == null) return;
+            if (getPackageName().equals(sbn.getPackageName())) { DuePopup.own(this, sbn); return; }
             if (chatLike(sbn.getPackageName())) return;
             Notification n = sbn.getNotification();
             if (n == null || n.extras == null) return;
@@ -1628,12 +1656,16 @@ public class DuePay {
             r.put("on", NotificationManagerCompat.from(c).areNotificationsEnabled());
             if (Build.VERSION.SDK_INT >= 26) {
                 NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                r.put("ovl", DuePopup.allowed(c));
+                r.put("ovlOn", DuePopup.wanted(c));
                 for (String id : new String[]{CH, CH_ALERTS, "pd_daily"}) {
                     NotificationChannel ch = nm.getNotificationChannel(id);
                     r.put(id, ch == null ? -1 : ch.getImportance());
                 }
             } else {
                 r.put(CH, 4); r.put(CH_ALERTS, 4);
+                r.put("ovl", DuePopup.allowed(c));
+                r.put("ovlOn", DuePopup.wanted(c));
             }
         } catch (Exception ignored) {}
         return r;
@@ -1891,6 +1923,7 @@ public class DuePay {
             b.addAction(0, "Skip", act(c, id, nid, "skip"));
         }
         NotificationManagerCompat.from(c).notify(nid, b.build());
+        if (!added) DuePopup.pay(c, title, text, tr ? "Add transfer" : in ? "Add income" : "Add expense", act(c, id, nid, "add"), act(c, id, nid, "skip"), po);
     }
 
     /** The answer for a payment (and for the same payment from other alerts). */
@@ -1951,6 +1984,222 @@ public class DuePay {
             for (int i = names.length() - max; i < names.length(); i++) out.put(names.getString(i), o.get(names.getString(i)));
             return out.toString();
         } catch (Exception e) { return o.toString(); }
+    }
+}
+''')
+
+write(os.path.join(JAVA, "DuePopup.java"), r'''
+package com.personaldiary.app;
+
+import android.app.ActivityOptions;
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.core.app.NotificationManagerCompat;
+
+/** A card on top of whatever is on the screen, for a payment found and for the app's own alerts.
+    Phones that keep notification banners off still show it. Needs "Display over other apps". */
+public class DuePopup {
+    static final String PREFS = "due_popup";
+    private static final Handler H = new Handler(Looper.getMainLooper());
+    private static View cur;
+    private static Runnable hide;
+
+    static boolean allowed(Context c) {
+        return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c);
+    }
+
+    static boolean wanted(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", true);
+    }
+
+    static boolean on(Context c) {
+        return allowed(c) && wanted(c);
+    }
+
+    static void set(Context c, boolean on) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply();
+    }
+
+    /** A payment found: what and where, with Add, Skip and Open. */
+    static void pay(Context c, String title, String text, String addLabel, PendingIntent add, PendingIntent skip, PendingIntent open) {
+        if (!on(c)) return;
+        show(c, "\uD83D\uDCB3", title, text, new String[]{addLabel, "Skip", "Open"}, new PendingIntent[]{add, skip, open}, null, 0, 25000);
+    }
+
+    /** One of the app's own alerts (a due bill, a document, a budget) on the pop-up channel. */
+    static void own(Context c, StatusBarNotification sbn) {
+        try {
+            if (sbn == null || !on(c) || Build.VERSION.SDK_INT < 26) return;
+            Notification n = sbn.getNotification();
+            if (n == null || n.extras == null || !"pd_alerts".equals(n.getChannelId())) return;
+            String t = str(n.extras.getCharSequence(Notification.EXTRA_TITLE)), b = str(n.extras.getCharSequence(Notification.EXTRA_TEXT));
+            if (t.isEmpty() && b.isEmpty()) return;
+            show(c, "\uD83D\uDD14", t, b, new String[]{"Open"}, new PendingIntent[]{n.contentIntent}, sbn.getTag(), sbn.getId(), 20000);
+        } catch (Exception ignored) {}
+    }
+
+    static void show(Context ctx, String icon, String title, String text, String[] labels, PendingIntent[] acts, String tag, int nid, long ms) {
+        final Context c = ctx.getApplicationContext();
+        H.post(() -> {
+            try {
+                remove(c);
+                WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+                float d = c.getResources().getDisplayMetrics().density;
+                LinearLayout card = new LinearLayout(c);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding((int) (16 * d), (int) (14 * d), (int) (14 * d), (int) (12 * d));
+                GradientDrawable bg = new GradientDrawable();
+                bg.setColor(Color.parseColor("#F2182824"));
+                bg.setCornerRadius(22 * d);
+                bg.setStroke((int) Math.max(1, d), Color.parseColor("#5546C9AB"));
+                card.setBackground(bg);
+                card.setElevation(10 * d);
+                LinearLayout head = new LinearLayout(c);
+                head.setOrientation(LinearLayout.HORIZONTAL);
+                head.setGravity(Gravity.CENTER_VERTICAL);
+                TextView ic = new TextView(c);
+                ic.setText(icon);
+                ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+                ic.setPadding(0, 0, (int) (10 * d), 0);
+                TextView tt = new TextView(c);
+                tt.setText(title);
+                tt.setTextColor(Color.WHITE);
+                tt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+                tt.setTypeface(Typeface.DEFAULT_BOLD);
+                tt.setMaxLines(2);
+                tt.setEllipsize(TextUtils.TruncateAt.END);
+                TextView x = new TextView(c);
+                x.setText("\u2715");
+                x.setContentDescription("Close");
+                x.setTextColor(Color.parseColor("#B3FFFFFF"));
+                x.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+                x.setPadding((int) (12 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
+                x.setOnClickListener(v -> remove(c));
+                head.addView(ic);
+                head.addView(tt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                head.addView(x);
+                card.addView(head);
+                if (text != null && !text.isEmpty()) {
+                    TextView bt = new TextView(c);
+                    bt.setText(text);
+                    bt.setTextColor(Color.parseColor("#DDFFFFFF"));
+                    bt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                    bt.setMaxLines(3);
+                    bt.setEllipsize(TextUtils.TruncateAt.END);
+                    bt.setPadding((int) (30 * d), (int) (4 * d), 0, (int) (8 * d));
+                    card.addView(bt);
+                }
+                LinearLayout row = new LinearLayout(c);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.END);
+                for (int i = 0; i < labels.length; i++) {
+                    final PendingIntent pi = acts[i];
+                    if (pi == null) continue;
+                    TextView b = new TextView(c);
+                    b.setText(labels[i]);
+                    b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                    b.setTypeface(Typeface.DEFAULT_BOLD);
+                    b.setTextColor(i == 0 ? Color.parseColor("#06231C") : Color.WHITE);
+                    GradientDrawable bb = new GradientDrawable();
+                    bb.setCornerRadius(16 * d);
+                    bb.setColor(i == 0 ? Color.parseColor("#46C9AB") : Color.parseColor("#26FFFFFF"));
+                    b.setBackground(bb);
+                    b.setPadding((int) (16 * d), (int) (9 * d), (int) (16 * d), (int) (9 * d));
+                    LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    bl.setMargins((int) (8 * d), 0, 0, 0);
+                    final String ft = tag;
+                    final int fn = nid;
+                    b.setOnClickListener(v -> {
+                        fire(c, pi);
+                        if (fn != 0) try { NotificationManagerCompat.from(c).cancel(ft, fn); } catch (Exception ignored) {}
+                        remove(c);
+                    });
+                    row.addView(b, bl);
+                }
+                card.addView(row);
+                /* swipe it away, up or to the side */
+                final float[] at = new float[2];
+                int oi = -1;
+                for (int i = 0; i < labels.length; i++) if ("Open".equals(labels[i]) && acts[i] != null) oi = i;
+                final PendingIntent tapPi = oi >= 0 ? acts[oi] : null;
+                final String tTag = tag;
+                final int tNid = nid;
+                card.setOnTouchListener((v, e) -> {
+                    if (e.getAction() == MotionEvent.ACTION_DOWN) { at[0] = e.getRawX(); at[1] = e.getRawY(); return true; }
+                    if (e.getAction() == MotionEvent.ACTION_UP) {
+                        float dx = e.getRawX() - at[0], dy = e.getRawY() - at[1];
+                        if (Math.abs(dx) > 70 * d || dy < -40 * d) { remove(c); return true; }
+                        /* a tap on the card opens it, like a notification */
+                        if (Math.abs(dx) < 12 * d && Math.abs(dy) < 12 * d && tapPi != null) {
+                            fire(c, tapPi);
+                            if (tNid != 0) try { NotificationManagerCompat.from(c).cancel(tTag, tNid); } catch (Exception ignored) {}
+                            remove(c);
+                        }
+                        return true;
+                    }
+                    return true;
+                });
+                LinearLayout wrap = new LinearLayout(c);
+                int m = (int) (10 * d);
+                wrap.setPadding(m, m, m, m);
+                wrap.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+                lp.gravity = Gravity.TOP;
+                int sbId = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
+                lp.y = sbId > 0 ? c.getResources().getDimensionPixelSize(sbId) : (int) (28 * d);
+                wm.addView(wrap, lp);
+                cur = wrap;
+                hide = () -> remove(c);
+                H.postDelayed(hide, ms);
+            } catch (Exception ignored) {}
+        });
+    }
+
+    /** Android 14 and later only let a tap start the app when the sender says so. */
+    static void fire(Context c, PendingIntent pi) {
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                ActivityOptions o = ActivityOptions.makeBasic();
+                o.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                pi.send(c, 0, null, null, null, null, o.toBundle());
+            } else pi.send();
+        } catch (Exception e) {
+            try { pi.send(); } catch (Exception ignored) {}
+        }
+    }
+
+    static void remove(Context c) {
+        try {
+            if (hide != null) H.removeCallbacks(hide);
+            if (cur != null) ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).removeView(cur);
+        } catch (Exception ignored) {}
+        cur = null;
+        hide = null;
+    }
+
+    private static String str(CharSequence s) {
+        return s == null ? "" : s.toString();
     }
 }
 ''')
@@ -2108,6 +2357,7 @@ edit(MAN, '''    <uses-permission android:name="android.permission.INTERNET" />'
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <queries>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>

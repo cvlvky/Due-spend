@@ -212,3 +212,7 @@ body:has(.selbar) .fab2{display:none}
 .stonly{margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:12px}.stonly select{margin-top:6px;width:100%}
 .stmiss{margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:12px}.stmiss>span{display:block;font-size:14px}.stmiss small{display:block;color:var(--mute);margin-top:2px}.stmiss .acts{align-items:center;flex-wrap:wrap}.stmiss select{flex:1;min-width:120px;width:auto}
 .stok{border-color:#1f9d6b;border-width:1.5px}.stok>b{color:#1f9d6b;font-size:16px}.stok.warn{border-color:var(--soon)}.stok.warn>b{color:var(--ink)}
+/* v39: the message an entry came from */
+.srcwrap{margin-top:14px}.srcwrap h3{margin:0 0 6px;font-size:15px}.srcbox{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 8px;background:var(--bg)}
+.srchd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.srchd b{font-size:13.5px}.srchd small{color:var(--mute);white-space:nowrap}
+.srctx{margin:6px 0 4px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;color:var(--ink)}.srcal{display:block;color:var(--mute)}.srcbox .acts{margin-top:6px}.srcmk{color:var(--mute);white-space:nowrap}
