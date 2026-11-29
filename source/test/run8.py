@@ -64,6 +64,16 @@ try:
     A.evaluate('removeTx(S.tx.find(x=>x.cat=="From wife").id);save()'); B.wait_for_function('!S.tx.some(x=>x.cat=="From wife")',timeout=15000); ok('a delete reaches the other phone',A.evaluate('S.tx.length')==B.evaluate('S.tx.length'))
     A.evaluate('S.cfg.rate=26.8;S.cfg.rateAt=today();S.cfg.fixedCats="Rent, Family";save()'); B.wait_for_function('S.cfg.rate==26.8&&S.cfg.fixedCats=="Rent, Family"',timeout=15000); ok('settings reach the other phone',True)
     B.evaluate('S.cfg.chal=15000;save()'); A.wait_for_function('S.cfg.chal==15000',timeout=15000); ok('settings sync both ways',A.evaluate('S.cfg.rate')==26.8)
+    # the admin chooses what is shared: notes off, spending still shared
+    A.evaluate('ACT.shareClaim()'); ok('the first to ask becomes the admin',A.evaluate('S.cfg.shareAdm')=='me@example.com')
+    A.evaluate('sheet("");S.cfg.shareOff=["memos"];save()'); B.wait_for_function('(S.cfg.shareOff||[]).includes("memos")&&S.cfg.shareAdm=="me@example.com"',timeout=15000)
+    B.evaluate('shareSheet()'); ok('the other person sees the choices but cannot change them',B.locator('#over input[data-share=memos]').is_disabled() and not B.locator('#over input[data-share=memos]').is_checked()); B.evaluate('sheet("")')
+    B.evaluate('put("memos",stamp({id:"nm1",title:"Test private note"}));addTx({kind:"out",acc:"a1",amt:7,cur:"INR",date:today(),cat:"Test shared spend"});save()')
+    A.wait_for_function('S.tx.some(x=>x.cat=="Test shared spend")',timeout=15000)
+    ok('spending still arrives, a note that is not shared does not',not A.evaluate('S.memos.some(n=>n.id=="nm1")') and B.evaluate('S.memos.some(n=>n.id=="nm1")'))
+    ok('the shared copy has no notes in it',all('nm1' not in v for v in docs.values()))
+    A.evaluate('S.cfg.shareOff=[];save()'); B.wait_for_function('!(S.cfg.shareOff||[]).length',timeout=15000); B.evaluate('save()')
+    A.wait_for_function('S.memos.some(n=>n.id=="nm1")',timeout=20000); ok('turned back on, notes are shared again',True)
     cB.close()
     # reinstall: a fresh phone signs in with the same details and gets everything back
     cR,R=mk(b,False); setup(R); R.fill('#f_se','wife@example.com'); R.fill('#f_sp2','herpassword1'); R.click('#over button[data-act="syncEmailIn"]'); R.wait_for_function('S.tx.length>=40&&S.cfg.rate==26.8&&S.cfg.chal==15000',timeout=15000)
