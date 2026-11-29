@@ -259,15 +259,14 @@ public class DueNativePlugin extends Plugin {
         call.resolve();
     }
 
-    /** Clears the question for a payment that was answered inside the app. */
+    /** Payments answered inside the app: the question goes, and the same message is never asked about again. */
     @PluginMethod
     public void payDone(PluginCall call) {
         try {
             JSArray ids = call.getArray("ids");
-            for (int i = 0; ids != null && i < ids.length(); i++) {
-                int n = DuePay.nid(getContext(), ids.getString(i));
-                if (n != 0) androidx.core.app.NotificationManagerCompat.from(getContext()).cancel(n);
-            }
+            java.util.List<String> L = new java.util.ArrayList<>();
+            for (int i = 0; ids != null && i < ids.length(); i++) L.add(ids.getString(i));
+            DuePay.handled(getContext(), L);
         } catch (Exception ignored) {}
         call.resolve();
     }
@@ -671,6 +670,8 @@ public class DueNativePlugin extends Plugin {
             .putString("l1", call.getString("line1", ""))
             .putString("l2", call.getString("line2", ""))
             .putString("l3", call.getString("line3", ""))
+            .putString("plan", call.getString("plan", "{}"))
+            .putString("attn", call.getString("attn", ""))
             .apply();
         DueWidget.refresh(getContext());
         call.resolve();
@@ -1347,8 +1348,17 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.view.View;
 import android.widget.RemoteViews;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
+/** Today's plan on the home screen. The app writes a week of days ahead, so the widget stays right after midnight
+    and drops what is over, even when the app isn't opened. */
 public class DueWidget extends AppWidgetProvider {
 
     @Override
@@ -1359,13 +1369,59 @@ public class DueWidget extends AppWidgetProvider {
     static RemoteViews build(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.due_widget);
         SharedPreferences p = c.getSharedPreferences("due_widget", Context.MODE_PRIVATE);
-        v.setTextViewText(R.id.w_l1, p.getString("l1", "Personal Diary"));
-        v.setTextViewText(R.id.w_l2, p.getString("l2", "Open the app once to fill this in"));
-        String l3 = p.getString("l3", "");
-        v.setTextViewText(R.id.w_l3, l3);
-        v.setViewVisibility(R.id.w_l3, l3.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
+        String head = p.getString("l1", "Personal Diary"), money = p.getString("l2", "Open the app once to fill this in"), plan = p.getString("l3", ""), next = "", attn = p.getString("attn", ""), label = "";
+        try {
+            JSONObject j = new JSONObject(p.getString("plan", "{}"));
+            JSONObject days = j.optJSONObject("days");
+            if (days != null && days.length() > 0) {
+                String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+                money = j.optString("money", money);
+                label = j.optString("label", "TODAY");
+                JSONObject d = days.optJSONObject(today);
+                if (d != null) {
+                    head = d.optString("hd", head);
+                    Calendar k = Calendar.getInstance();
+                    int nowMin = Math.max(0, k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE) - 30);
+                    JSONArray it = d.optJSONArray("items");
+                    StringBuilder b = new StringBuilder();
+                    int shown = 0, past = 0;
+                    for (int i = 0; it != null && i < it.length(); i++) {
+                        JSONObject o = it.optJSONObject(i);
+                        if (o == null) continue;
+                        String t = o.optString("t", "");
+                        if (t.length() == 5) {
+                            int m = Integer.parseInt(t.substring(0, 2)) * 60 + Integer.parseInt(t.substring(3));
+                            if (m < nowMin) { past++; continue; }
+                        }
+                        if (shown > 0) b.append("\n");
+                        b.append(o.optString("x", ""));
+                        shown++;
+                    }
+                    plan = shown > 0 ? b.toString() : past > 0 ? d.optString("over", "All done for today ✓") : d.optString("none", "Nothing planned for today");
+                    next = d.optString("next", "");
+                } else {
+                    head = "Personal Diary";
+                    plan = "Open the app to bring today’s plan up to date";
+                }
+            }
+        } catch (Exception ignored) {}
+        v.setTextViewText(R.id.w_l1, head);
+        v.setTextViewText(R.id.w_l2, money);
+        v.setViewVisibility(R.id.w_l2, money.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.w_plt, label);
+        v.setViewVisibility(R.id.w_plt, label.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.w_l3, plan);
+        v.setViewVisibility(R.id.w_l3, plan.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.w_next, next);
+        v.setViewVisibility(R.id.w_next, next.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.w_attn, attn);
+        v.setViewVisibility(R.id.w_attn, attn.isEmpty() ? View.GONE : View.VISIBLE);
         v.setOnClickPendingIntent(R.id.w_mic, open(c, 4, "voice"));
         v.setOnClickPendingIntent(R.id.w_root, open(c, 0, null));
+        v.setOnClickPendingIntent(R.id.w_l1, open(c, 5, "today"));
+        v.setOnClickPendingIntent(R.id.w_l3, open(c, 5, "today"));
+        v.setOnClickPendingIntent(R.id.w_next, open(c, 5, "today"));
+        v.setOnClickPendingIntent(R.id.w_attn, open(c, 6, "review"));
         v.setOnClickPendingIntent(R.id.w_out, open(c, 1, "out"));
         v.setOnClickPendingIntent(R.id.w_in, open(c, 2, "in"));
         v.setOnClickPendingIntent(R.id.w_sms, open(c, 3, "sms"));
@@ -1462,7 +1518,8 @@ public class DueNotifListener extends NotificationListenerService {
             if (why.equals("kept") || why.equals("noamt")) {
                 String id = pkg + ":" + Integer.toHexString(all.hashCode());
                 save(this, pkg, app, all, sbn.getPostTime());
-                if (why.equals("kept")) DuePay.pop(this, id, app, all, pkg, title);
+                /* only new alerts ask: one the bank app shows again a day later is kept for the app, without a pop-up */
+                if (why.equals("kept") && System.currentTimeMillis() - sbn.getPostTime() < 24L * 3600000L) DuePay.pop(this, id, app, all, pkg, title);
                 DueNativePlugin.payEvent("", "new");
             }
         } catch (Exception ignored) {}
@@ -1844,7 +1901,7 @@ public class DuePay {
                 done.put(id, "skip");
             }
             for (int i = 0; i < rec.length(); i++) if (!gone.contains(rec.getJSONObject(i).optString("id"))) keep.put(rec.getJSONObject(i));
-            p.edit().putString("nids", nids.toString()).putString("info", info.toString()).putString("done", trim(done, 200)).putString("rec", keep.toString()).apply();
+            p.edit().putString("nids", nids.toString()).putString("info", info.toString()).putString("done", trim(done, 800)).putString("rec", keep.toString()).apply();
         } catch (Exception e) {}
     }
 
@@ -1856,6 +1913,7 @@ public class DuePay {
             if (!"mail".equals(pkg) && !p.getBoolean("apps", true)) return;
             JSONObject done = new JSONObject(p.getString("done", "{}"));
             if (done.has(id)) return;
+            if (oldMsg(text)) return;
             JSONObject o = parse(text, pkg, title);
             if (o == null) return;
             double amt = o.getDouble("amt");
@@ -2001,7 +2059,7 @@ public class DuePay {
             }
             JSONArray out = new JSONArray();
             for (int i = Math.max(0, a.length() - 100); i < a.length(); i++) out.put(a.get(i));
-            p.edit().putString("acts", out.toString()).putString("done", trim(done, 200)).apply();
+            p.edit().putString("acts", out.toString()).putString("done", trim(done, 800)).apply();
             if (fromUser) DueNativePlugin.payEvent(id, what);
         } catch (Exception ignored) {}
     }
@@ -2011,6 +2069,61 @@ public class DuePay {
         String s = p.getString("acts", "[]");
         p.edit().putString("acts", "[]").apply();
         return s;
+    }
+
+    /** Marks payments as answered in the app (and the same payment from other alerts), and takes their questions away. */
+    static synchronized void handled(Context c, java.util.List<String> ids) {
+        try {
+            SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            JSONObject done = new JSONObject(p.getString("done", "{}")), nids = new JSONObject(p.getString("nids", "{}")), info = new JSONObject(p.getString("info", "{}")), links = new JSONObject(p.getString("dup", "{}"));
+            NotificationManagerCompat nm = NotificationManagerCompat.from(c);
+            Set<String> all = new HashSet<>(ids);
+            Iterator<String> it = links.keys();
+            while (it.hasNext()) { String d = it.next(), to = links.optString(d); if (all.contains(d) || all.contains(to)) { all.add(d); all.add(to); } }
+            boolean changed = false;
+            for (String id : all) {
+                if (id == null || id.isEmpty()) continue;
+                int n = nids.optInt(id, 0);
+                if (n != 0) { nm.cancel(n); nids.remove(id); info.remove(id); changed = true; }
+                if (!done.has(id)) { done.put(id, "app"); changed = true; }
+            }
+            if (changed) p.edit().putString("done", trim(done, 800)).putString("nids", nids.toString()).putString("info", info.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    /* the date a message gives for the payment, if it says one (11/10/2026, 2026-10-11, 11-Oct-26, 11Oct26, Oct 11, 2026) */
+    private static final Pattern DMY = Pattern.compile("(?<![0-9])([0-3]?[0-9])[-/.]([01]?[0-9])[-/.]((?:19|20)?[0-9]{2})(?![0-9])");
+    private static final Pattern YMD = Pattern.compile("(?<![0-9])(20[0-9]{2})[-/]([01]?[0-9])[-/]([0-3]?[0-9])(?![0-9])");
+    private static final Pattern DMON = Pattern.compile("(?i)(?<![0-9])([0-3]?[0-9])[- ]?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-, ]*((?:19|20)?[0-9]{2})(?![0-9])");
+    private static final Pattern MOND = Pattern.compile("(?i)\\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.? ([0-3]?[0-9]),? ((?:19|20)[0-9]{2})(?![0-9])");
+    private static final String MONS = "janfebmaraprmayjunjulaugsepoctnovdec";
+
+    static long textDate(String s) {
+        if (s == null) return -1;
+        try {
+            int y = -1, m = -1, d = -1, at = Integer.MAX_VALUE;
+            Matcher a = YMD.matcher(s);
+            if (a.find() && a.start() < at) { at = a.start(); y = Integer.parseInt(a.group(1)); m = Integer.parseInt(a.group(2)); d = Integer.parseInt(a.group(3)); }
+            Matcher b = DMY.matcher(s);
+            if (b.find() && b.start() < at) { at = b.start(); d = Integer.parseInt(b.group(1)); m = Integer.parseInt(b.group(2)); y = Integer.parseInt(b.group(3)); }
+            Matcher e = DMON.matcher(s);
+            if (e.find() && e.start() < at) { at = e.start(); d = Integer.parseInt(e.group(1)); m = MONS.indexOf(e.group(2).toLowerCase(Locale.US)) / 3 + 1; y = Integer.parseInt(e.group(3)); }
+            Matcher f = MOND.matcher(s);
+            if (f.find() && f.start() < at) { at = f.start(); m = MONS.indexOf(f.group(1).toLowerCase(Locale.US)) / 3 + 1; d = Integer.parseInt(f.group(2)); y = Integer.parseInt(f.group(3)); }
+            if (y < 0) return -1;
+            if (y < 100) y += 2000;
+            if (m < 1 || m > 12 || d < 1 || d > 31) return -1;
+            java.util.Calendar k = java.util.Calendar.getInstance();
+            k.clear();
+            k.set(y, m - 1, d);
+            return k.getTimeInMillis();
+        } catch (Exception x) { return -1; }
+    }
+
+    /** A message about a payment more than two days old (a bank app showing it again, or a late email) doesn't pop up. */
+    static boolean oldMsg(String s) {
+        long d = textDate(s), now = System.currentTimeMillis();
+        return d > 0 && d < now - 60L * 3600000L && d > now - 400L * 86400000L;
     }
 
     static int nid(Context c, String id) {
@@ -2297,15 +2410,26 @@ write(os.path.join(RES, "layout/due_widget.xml"), '''
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="12dp" android:background="@drawable/due_widget_bg">
+    android:orientation="vertical" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="12dp" android:paddingBottom="12dp"
+    android:background="@drawable/due_widget_bg">
     <TextView android:id="@+id/w_l1" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Personal Diary" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold"
+        android:text="Personal Diary" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold"
         android:maxLines="1" android:ellipsize="end" />
     <TextView android:id="@+id/w_l2" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="" android:textColor="#D6F0E8" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+        android:text="" android:textColor="#CDEEE4" android:textSize="12.5sp" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/w_plt" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:text="TODAY" android:textColor="#8FE0C8" android:textSize="10.5sp" android:textStyle="bold"
+        android:letterSpacing="0.08" android:maxLines="1" android:visibility="gone" />
     <TextView android:id="@+id/w_l3" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="4dp" android:text="" android:textColor="#FFFFFF" android:textSize="12sp"
-        android:maxLines="3" android:ellipsize="end" android:visibility="gone" />
+        android:layout_marginTop="2dp" android:text="" android:textColor="#FFFFFF" android:textSize="13.5sp"
+        android:lineSpacingExtra="3dp" android:maxLines="6" android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/w_next" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:text="" android:textColor="#CDEEE4" android:textSize="12.5sp"
+        android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/w_attn" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:text="" android:textColor="#FFD98A" android:textSize="12.5sp"
+        android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
+    <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:layout_marginTop="8dp">
         <TextView android:id="@+id/w_out" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
@@ -2339,7 +2463,7 @@ write(os.path.join(RES, "drawable/due_widget_btn.xml"), '''
 write(os.path.join(RES, "xml/due_widget_info.xml"), '''
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="250dp" android:minHeight="110dp" android:updatePeriodMillis="0"
+    android:minWidth="250dp" android:minHeight="180dp" android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/due_widget" android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" />
 ''')

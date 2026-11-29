@@ -17,12 +17,15 @@ function mig(){
 
 const ac=id=>S.acc.find(k=>k.id==id)||{id:"",name:"Unknown",cur:"INR",open:0};
 const an=id=>ac(id).name;
-function bal(k){let b=+k.open||0;for(const x of S.tx){if(x.kind=="tr"){if(x.acc==k.id)b-=(+x.amt||0)+(+x.fee||0);if(x.to==k.id)b+=+x.got||0}else if(x.acc==k.id)b+=(x.kind=="in"||x.kind=="adj")?+x.amt:-x.amt}return b}
+/* balances add up in whole paise and fils, so long histories never drift (0.1 + 0.2 stays 0.30) and a bad amount can't turn a balance into NaN */
+const cents=v=>Math.round((+v||0)*100);
+function bal(k){let b=cents(k.open);for(const x of S.tx){if(x.kind=="tr"){if(x.acc==k.id)b-=cents(x.amt)+cents(x.fee);if(x.to==k.id)b+=cents(x.got)}else if(x.acc==k.id)b+=(x.kind=="in"||x.kind=="adj")?cents(x.amt):-cents(x.amt)}return b/100}
 const tot=(to,f)=>S.acc.filter(f||(()=>true)).reduce((s,k)=>s+cv(bal(k),k.cur,to),0);
 /* amount of an entry in the view currency, at the rate saved with the entry */
 const ca=x=>{const to=V(),c=x.cur||"INR";if(c==to)return +x.amt;const r=+x.fx||fx();return to=="INR"?x.amt*r:x.amt/r};
 const sumV=l=>l.reduce((a,x)=>a+ca(x),0);
-const mTx=(m,k)=>S.tx.filter(x=>x.kind==k&&x.date.startsWith(m));
+const _mtC=new Map();let _mtV=-1,_mtN=-1;
+const mTx=(m,k)=>{if(_mtV!==DV||_mtN!==S.tx.length){_mtC.clear();_mtV=DV;_mtN=S.tx.length}const key=m+"|"+k;let r=_mtC.get(key);if(!r){r=S.tx.filter(x=>x.kind==k&&String(x.date||"").startsWith(m));_mtC.set(key,r)}return r.slice()};
 const mSum=(m,k)=>sumV(mTx(m,k));
 const fixedSet=()=>new Set(String(S.cfg.fixedCats||"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
 const isFixed=(x,fs)=>!!x.rec||!!(x.link&&(x.link.t=="due"||x.link.t=="loan"))||(fs||fixedSet()).has((x.cat||"").toLowerCase());
@@ -44,7 +47,7 @@ function addTx(o){o.id=o.id||uid();o.ct=o.ct||Date.now();o.ut=o.ut||Date.now();{
 function removeTx(id){const x=S.tx.find(q=>q.id==id);if(!x)return null;linkApply(x,-1);trash("tx",id);return x}
 
 /* due dates */
-const activeDues=()=>S.dates.filter(i=>!i.done).sort((a,b)=>a.date.localeCompare(b.date));
+const activeDues=()=>S.dates.filter(i=>i&&!i.done).sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
 const dueAt=(i,k)=>{const m=addMon(i.date.slice(0,7),REP[i.rep][1]*k);return m+"-"+p2(Math.min(+i.day||+i.date.slice(8),dim(m)))};
 function dueOcc(i,from,to){const st=REP[i.rep][1],out=[];for(let k=0;k<600;k++){const d=k?dueAt(i,k):i.date;if(d>to)break;if(d>=from)out.push(d);if(!st)break}return out}
 const nextDue=i=>{if(!REP[i.rep][1])return null;let k=1,nd=dueAt(i,1);while(k<600&&dl(nd)<-400)nd=dueAt(i,++k);return nd};
