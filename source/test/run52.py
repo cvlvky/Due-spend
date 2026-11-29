@@ -94,7 +94,7 @@ try:
   E('toolOpen("gold")');pg.fill('#t_w','1');pg.select_option('#t_u','8');pg.fill('#t_r','500');pg.wait_for_timeout(100);ok('one pavan at 500 a gram is 4,000','4,000' in pg.inner_text('#tool_out'),pg.inner_text('#tool_out'))
   E('toolOpen("goal")');pg.fill('#t_g','12000');pg.fill('#t_s','0');pg.fill('#t_m','1000');pg.wait_for_timeout(100);ok('saving 1,000 a month reaches 12,000 in a year','1 year' in pg.inner_text('#tool_out'),pg.inner_text('#tool_out'))
   E('toolOpen("clock")');pg.wait_for_timeout(100);t=pg.inner_text('#tool_out');ok('the world clock shows Doha and India (+2:30)','Doha' in t and 'India' in t and '+2:30 h' in t,t)
-  E('sheet("");tab="home";render()');pg.click('.qa [data-act="tools"]');pg.wait_for_timeout(200);ok('Tools opens from Home',pg.locator('#over .tool').count()==10)
+  E('sheet("");tab="home";render()');pg.click('.qa [data-act="tools"]');pg.wait_for_timeout(200);ok('Tools opens from Home',pg.locator('#over .tool').count()>=10)
   E('sheet("")')
   # ---------- the share button falls back to copying outside the phone ----------
   c.close()

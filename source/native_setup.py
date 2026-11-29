@@ -175,7 +175,7 @@ import java.nio.charset.StandardCharsets;
 
 @CapacitorPlugin(
     name = "DueNative",
-    permissions = { @Permission(alias = "sms", strings = { Manifest.permission.READ_SMS }), @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }) }
+    permissions = { @Permission(alias = "sms", strings = { Manifest.permission.READ_SMS }), @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }), @Permission(alias = "calendar", strings = { Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR }) }
 )
 public class DueNativePlugin extends Plugin {
 
@@ -678,9 +678,48 @@ public class DueNativePlugin extends Plugin {
         SharedPreferences.Editor e = getContext().getSharedPreferences("due_widget", Context.MODE_PRIVATE).edit();
         if (cal != null && !cal.isEmpty()) e.putString("cal", cal);
         if (notes != null && !notes.isEmpty()) e.putString("notes", notes);
+        String panch = call.getString("panch");
+        if (panch != null && !panch.isEmpty()) e.putString("panch", panch);
         e.apply();
         DueWidget.refresh(getContext());
         call.resolve();
+    }
+
+    /** The phone's calendars: list them, put the app's dates in one (Google Calendar syncs it), read events. */
+    @PluginMethod
+    public void calList(PluginCall call) { if (calOk(call)) calRun(call); }
+
+    @PluginMethod
+    public void calSync(PluginCall call) { if (calOk(call)) calRun(call); }
+
+    @PluginMethod
+    public void calRead(PluginCall call) { if (calOk(call)) calRun(call); }
+
+    private boolean calOk(PluginCall call) {
+        if (getPermissionState("calendar") == PermissionState.GRANTED) return true;
+        requestPermissionForAlias("calendar", call, "calPermission");
+        return false;
+    }
+
+    @PermissionCallback
+    private void calPermission(PluginCall call) {
+        if (getPermissionState("calendar") == PermissionState.GRANTED) calRun(call);
+        else call.reject("Calendar permission was not given");
+    }
+
+    private void calRun(final PluginCall call) {
+        new Thread(() -> {
+            try {
+                String m = call.getMethodName();
+                JSObject r = new JSObject();
+                if ("calSync".equals(m)) r = JSObject.fromJSONObject(DueCal.sync(getContext(), call.getLong("cal", -1L), call.getArray("events", new JSArray())));
+                else if ("calRead".equals(m)) r.put("items", DueCal.read(getContext(), call.getLong("from", 0L), call.getLong("to", 0L), call.getArray("only", new JSArray())));
+                else r.put("items", DueCal.list(getContext()));
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject("Calendar: " + e.getMessage());
+            }
+        }).start();
     }
 
     /** Share a note or any text to WhatsApp, mail and other apps. */
@@ -1520,6 +1559,7 @@ public class DueWidget extends AppWidgetProvider {
         } catch (Exception ignored) {}
         DueCalWidget.refresh(c);
         DueNotesWidget.refresh(c);
+        DuePanchWidget.refresh(c);
     }
 }
 ''')
@@ -1765,6 +1805,247 @@ public class DueNotesWidget extends AppWidgetProvider {
             int[] ids = m.getAppWidgetIds(new ComponentName(c, DueNotesWidget.class));
             for (int id : ids) m.updateAppWidget(id, build(c, DueWidget.height(m, id)));
         } catch (Exception ignored) {}
+    }
+}
+''')
+
+write(os.path.join(JAVA, "DueCal.java"), r'''
+package com.personaldiary.app;
+
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.CalendarContract;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
+import java.util.TimeZone;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** The phone's calendars. A Google account's calendar on the phone is synced to Google Calendar by Android itself,
+    so the app's dates put there show in the person's Google Calendar everywhere. Each event the app makes has a key:
+    a later sync changes it in place or takes it out. Events the person made are never touched. */
+public class DueCal {
+    static final String PREFS = "due_cal";
+
+    static String str(String s) { return s == null ? "" : s; }
+
+    static JSONArray list(Context c) throws Exception {
+        JSONArray out = new JSONArray();
+        Cursor k = c.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI, new String[] {
+            CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.ACCOUNT_NAME,
+            CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.Calendars.CALENDAR_COLOR, CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+            CalendarContract.Calendars.VISIBLE }, null, null, null);
+        try {
+            while (k != null && k.moveToNext()) {
+                JSONObject o = new JSONObject();
+                o.put("id", k.getLong(0));
+                o.put("name", str(k.getString(1)));
+                o.put("account", str(k.getString(2)));
+                o.put("type", str(k.getString(3)));
+                o.put("color", String.format("#%06X", 0xFFFFFF & k.getInt(4)));
+                o.put("write", k.getInt(5) >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR);
+                o.put("visible", k.getInt(6) == 1);
+                out.put(o);
+            }
+        } finally {
+            if (k != null) k.close();
+        }
+        return out;
+    }
+
+    static long start(JSONObject e, boolean all) {
+        String[] d = e.optString("d").split("-");
+        Calendar k = Calendar.getInstance(all ? TimeZone.getTimeZone("UTC") : TimeZone.getDefault());
+        k.clear();
+        int y = Integer.parseInt(d[0]), m = Integer.parseInt(d[1]) - 1, day = Integer.parseInt(d[2]);
+        if (all) k.set(y, m, day);
+        else {
+            String t = e.optString("tm", "00:00");
+            k.set(y, m, day, Integer.parseInt(t.substring(0, 2)), Integer.parseInt(t.substring(3, 5)));
+        }
+        return k.getTimeInMillis();
+    }
+
+    static synchronized JSONObject sync(Context c, long cal, JSONArray evs) throws Exception {
+        ContentResolver cr = c.getContentResolver();
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        JSONObject map = new JSONObject(p.getString("map", "{}"));
+        long old = p.getLong("cal", -1L);
+        int add = 0, upd = 0, del = 0;
+        /* another calendar was chosen (or sync turned off): the app's events leave the old one */
+        if (old != -1L && old != cal) {
+            for (Iterator<String> it = map.keys(); it.hasNext(); ) {
+                JSONArray m = map.optJSONArray(it.next());
+                if (m != null) del += cr.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, m.getLong(0)), null, null);
+            }
+            map = new JSONObject();
+        }
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; cal >= 0 && evs != null && i < evs.length(); i++) {
+            JSONObject e = evs.optJSONObject(i);
+            if (e == null) continue;
+            String key = e.optString("k");
+            if (key.isEmpty() || !seen.add(key)) continue;
+            String h = Integer.toHexString(e.toString().hashCode());
+            JSONArray m = map.optJSONArray(key);
+            if (m != null && h.equals(m.optString(1))) continue;
+            boolean all = e.optBoolean("all", true) || e.optString("tm").length() != 5;
+            long s = start(e, all), end = s + (all ? 86400000L : Math.max(5, e.optInt("dur", 30)) * 60000L);
+            ContentValues v = new ContentValues();
+            v.put(CalendarContract.Events.CALENDAR_ID, cal);
+            v.put(CalendarContract.Events.TITLE, e.optString("t"));
+            v.put(CalendarContract.Events.DESCRIPTION, e.optString("desc"));
+            v.put(CalendarContract.Events.EVENT_LOCATION, e.optString("loc"));
+            v.put(CalendarContract.Events.DTSTART, s);
+            v.put(CalendarContract.Events.DTEND, end);
+            v.put(CalendarContract.Events.ALL_DAY, all ? 1 : 0);
+            v.put(CalendarContract.Events.EVENT_TIMEZONE, all ? "UTC" : TimeZone.getDefault().getID());
+            v.put(CalendarContract.Events.HAS_ALARM, 0);
+            long id = -1L;
+            if (m != null && cr.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, m.getLong(0)), v, null, null) > 0) {
+                id = m.getLong(0);
+                upd++;
+            }
+            if (id < 0) {
+                Uri u = cr.insert(CalendarContract.Events.CONTENT_URI, v);
+                if (u == null) continue;
+                id = ContentUris.parseId(u);
+                add++;
+            }
+            map.put(key, new JSONArray().put(id).put(h));
+        }
+        List<String> gone = new ArrayList<>();
+        for (Iterator<String> it = map.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (!seen.contains(k)) gone.add(k);
+        }
+        for (String k : gone) {
+            JSONArray m = map.optJSONArray(k);
+            if (m != null) del += cr.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, m.getLong(0)), null, null);
+            map.remove(k);
+        }
+        p.edit().putString("map", map.toString()).putLong("cal", cal).apply();
+        JSONObject r = new JSONObject();
+        r.put("added", add);
+        r.put("changed", upd);
+        r.put("removed", del);
+        r.put("total", map.length());
+        return r;
+    }
+
+    /** Events in the phone's calendars, without the ones the app put there itself. */
+    static JSONArray read(Context c, long from, long to, JSONArray only) throws Exception {
+        Set<Long> mine = new HashSet<>(), cals = new HashSet<>();
+        JSONObject map = new JSONObject(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("map", "{}"));
+        for (Iterator<String> it = map.keys(); it.hasNext(); ) {
+            JSONArray m = map.optJSONArray(it.next());
+            if (m != null) mine.add(m.getLong(0));
+        }
+        for (int i = 0; only != null && i < only.length(); i++) cals.add(only.optLong(i));
+        Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon();
+        ContentUris.appendId(b, from);
+        ContentUris.appendId(b, to);
+        JSONArray out = new JSONArray();
+        Cursor k = c.getContentResolver().query(b.build(), new String[] { CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.CALENDAR_ID,
+            CalendarContract.Instances.EVENT_LOCATION }, null, null, CalendarContract.Instances.BEGIN + " ASC");
+        try {
+            while (k != null && k.moveToNext() && out.length() < 600) {
+                if (mine.contains(k.getLong(0))) continue;
+                if (!cals.isEmpty() && !cals.contains(k.getLong(5))) continue;
+                JSONObject o = new JSONObject();
+                o.put("id", k.getLong(0));
+                o.put("t", str(k.getString(1)));
+                o.put("b", k.getLong(2));
+                o.put("e", k.getLong(3));
+                o.put("all", k.getInt(4) == 1);
+                o.put("cal", k.getLong(5));
+                o.put("loc", str(k.getString(6)));
+                out.put(o);
+            }
+        } finally {
+            if (k != null) k.close();
+        }
+        return out;
+    }
+}
+''')
+
+write(os.path.join(JAVA, "DuePanchWidget.java"), r'''
+package com.personaldiary.app;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.view.View;
+import android.widget.RemoteViews;
+import java.util.Calendar;
+import org.json.JSONObject;
+
+/** Today's Tamil date, tithi, star, Rahu kalam and Yamagandam. Two weeks are written ahead, so it turns at midnight. */
+public class DuePanchWidget extends AppWidgetProvider {
+    static final String[] KEYS = {"a", "g", "t", "s", "r", "y", "e"};
+    static final int[] IDS = {R.id.wp_a, R.id.wp_g, R.id.wp_t, R.id.wp_s, R.id.wp_r, R.id.wp_y, R.id.wp_e};
+
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        for (int id : ids) m.updateAppWidget(id, build(c));
+    }
+
+    static RemoteViews build(Context c) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.due_panch_widget);
+        String today = DueCalWidget.iso(Calendar.getInstance());
+        JSONObject d = null;
+        try {
+            JSONObject days = new JSONObject(c.getSharedPreferences("due_widget", Context.MODE_PRIVATE).getString("panch", "{}")).optJSONObject("d");
+            if (days != null) d = days.optJSONObject(today);
+        } catch (Exception ignored) {}
+        for (int i = 0; i < IDS.length; i++) {
+            String s = d != null ? d.optString(KEYS[i], "") : i == 0 ? "Panchangam" : i == 1 ? "Open the app once to fill this in" : "";
+            v.setTextViewText(IDS[i], s);
+            v.setViewVisibility(IDS[i], s.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        v.setOnClickPendingIntent(R.id.wp_root, DueWidget.open(c, 12, "day:" + today));
+        return v;
+    }
+
+    public static void refresh(Context c) {
+        try {
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
+            int[] ids = m.getAppWidgetIds(new ComponentName(c, DuePanchWidget.class));
+            for (int id : ids) m.updateAppWidget(id, build(c));
+        } catch (Exception ignored) {}
+    }
+}
+''')
+
+write(os.path.join(JAVA, "DueQuickWidget.java"), r'''
+package com.personaldiary.app;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.widget.RemoteViews;
+
+/** The smallest widget: one tap opens Add expense. */
+public class DueQuickWidget extends AppWidgetProvider {
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        for (int id : ids) {
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.due_quick_widget);
+            v.setOnClickPendingIntent(R.id.wq_root, DueWidget.open(c, 11, "out"));
+            m.updateAppWidget(id, v);
+        }
     }
 }
 ''')
@@ -2840,6 +3121,53 @@ def notes_layout():
 </LinearLayout>
 '''
 write(os.path.join(RES, "layout/due_notes_widget.xml"), notes_layout())
+write(os.path.join(RES, "layout/due_quick_widget.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wq_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center" android:padding="6dp" android:background="@drawable/due_widget_bg">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="+" android:textColor="#FFFFFF"
+        android:textSize="30sp" android:textStyle="bold" android:includeFontPadding="false" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Expense" android:textColor="#CDEEE4"
+        android:textSize="12.5sp" android:textStyle="bold" android:maxLines="1" />
+</LinearLayout>
+''')
+write(os.path.join(RES, "layout/due_panch_widget.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wp_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="14dp" android:background="@drawable/due_widget_bg">
+    <TextView android:id="@+id/wp_a" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Panchangam"
+        android:textColor="#FFFFFF" android:textSize="19sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/wp_g" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tamil date, tithi, star, Rahu kalam"
+        android:textColor="#CDEEE4" android:textSize="13.5sp" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/wp_t" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text=""
+        android:textColor="#FFFFFF" android:textSize="15sp" android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/wp_s" android:layout_width="match_parent" android:layout_height="wrap_content" android:text=""
+        android:textColor="#FFFFFF" android:textSize="15sp" android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/wp_r" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text=""
+        android:textColor="#FFD98A" android:textSize="14.5sp" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/wp_y" android:layout_width="match_parent" android:layout_height="wrap_content" android:text=""
+        android:textColor="#CDEEE4" android:textSize="13.5sp" android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/wp_e" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text=""
+        android:textColor="#8FE0C8" android:textSize="14.5sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
+</LinearLayout>
+''')
+write(os.path.join(RES, "xml/due_quick_widget_info.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="40dp" android:minHeight="40dp" android:targetCellWidth="1" android:targetCellHeight="1"
+    android:initialLayout="@layout/due_quick_widget" android:previewLayout="@layout/due_quick_widget" android:resizeMode="horizontal|vertical"
+    android:description="@string/ds_w_quick" android:widgetCategory="home_screen" />
+''')
+write(os.path.join(RES, "xml/due_panch_widget_info.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp" android:minHeight="110dp" android:updatePeriodMillis="1800000" android:targetCellWidth="3" android:targetCellHeight="2"
+    android:initialLayout="@layout/due_panch_widget" android:previewLayout="@layout/due_panch_widget" android:resizeMode="horizontal|vertical"
+    android:description="@string/ds_w_panch" android:widgetCategory="home_screen" />
+''')
+
 write(os.path.join(RES, "drawable/due_cal_today.xml"), '''
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
@@ -2909,6 +3237,8 @@ write(os.path.join(RES, "values/due_strings.xml"), '''
     <string name="ds_w_main">Today’s plan, what’s coming up, safe to spend and quick add</string>
     <string name="ds_w_cal">The month with Tamil dates, holidays, festivals, reminders and birthdays</string>
     <string name="ds_w_notes">Pinned notes and checklists</string>
+    <string name="ds_w_quick">One tap to add an expense</string>
+    <string name="ds_w_panch">Today’s Tamil date, tithi, star and Rahu kalam</string>
 </resources>
 ''')
 
@@ -2982,6 +3312,20 @@ edit(MAN, '''        <provider
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/due_notes_widget_info" />
         </receiver>
 
+        <receiver android:name=".DueQuickWidget" android:exported="true" android:label="Diary quick add">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/due_quick_widget_info" />
+        </receiver>
+
+        <receiver android:name=".DuePanchWidget" android:exported="true" android:label="Tamil panchangam">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/due_panch_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"''')
 edit(MAN, '''    <uses-permission android:name="android.permission.INTERNET" />''',
@@ -2994,6 +3338,8 @@ edit(MAN, '''    <uses-permission android:name="android.permission.INTERNET" />'
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <queries>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
