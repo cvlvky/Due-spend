@@ -175,7 +175,7 @@ import java.nio.charset.StandardCharsets;
 
 @CapacitorPlugin(
     name = "DueNative",
-    permissions = { @Permission(alias = "sms", strings = { Manifest.permission.READ_SMS }) }
+    permissions = { @Permission(alias = "sms", strings = { Manifest.permission.READ_SMS }), @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }) }
 )
 public class DueNativePlugin extends Plugin {
 
@@ -750,6 +750,56 @@ public class DueNativePlugin extends Plugin {
         }
         JSObject r = new JSObject();
         r.put("messages", list);
+        call.resolve(r);
+    }
+
+    /** Birthdays, anniversaries and other dates saved with the phone's contacts. */
+    @PluginMethod
+    public void contactDates(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) {
+            requestPermissionForAlias("contacts", call, "contactsPermission");
+            return;
+        }
+        doContactDates(call);
+    }
+
+    @PermissionCallback
+    private void contactsPermission(PluginCall call) {
+        if (getPermissionState("contacts") == PermissionState.GRANTED) doContactDates(call);
+        else call.reject("Contacts permission was not given");
+    }
+
+    private void doContactDates(PluginCall call) {
+        JSArray list = new JSArray();
+        Cursor c = null;
+        try {
+            c = getContext().getContentResolver().query(android.provider.ContactsContract.Data.CONTENT_URI,
+                new String[] {
+                    android.provider.ContactsContract.Data.DISPLAY_NAME,
+                    android.provider.ContactsContract.CommonDataKinds.Event.START_DATE,
+                    android.provider.ContactsContract.CommonDataKinds.Event.TYPE,
+                    android.provider.ContactsContract.CommonDataKinds.Event.LABEL
+                },
+                android.provider.ContactsContract.Data.MIMETYPE + " = ?",
+                new String[] { android.provider.ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE }, null);
+            int n = 0;
+            while (c != null && c.moveToNext() && n < 3000) {
+                JSObject m = new JSObject();
+                m.put("name", c.getString(0));
+                m.put("date", c.getString(1));
+                m.put("type", c.isNull(2) ? 0 : c.getInt(2));
+                m.put("label", c.getString(3));
+                list.put(m);
+                n++;
+            }
+        } catch (Exception e) {
+            call.reject("Could not read contacts: " + e.getMessage());
+            return;
+        } finally {
+            if (c != null) c.close();
+        }
+        JSObject r = new JSObject();
+        r.put("items", list);
         call.resolve(r);
     }
 
@@ -2053,7 +2103,16 @@ public class DuePopup {
             if (n == null || n.extras == null || !"pd_alerts".equals(n.getChannelId())) return;
             String t = str(n.extras.getCharSequence(Notification.EXTRA_TITLE)), b = str(n.extras.getCharSequence(Notification.EXTRA_TEXT));
             if (t.isEmpty() && b.isEmpty()) return;
-            show(c, "\uD83D\uDD14", t, b, new String[]{"Open"}, new PendingIntent[]{n.contentIntent}, sbn.getTag(), sbn.getId(), 20000);
+            java.util.ArrayList<String> L = new java.util.ArrayList<>();
+            java.util.ArrayList<PendingIntent> I = new java.util.ArrayList<>();
+            if (n.actions != null) for (Notification.Action a : n.actions) {
+                if (a == null || a.actionIntent == null || a.title == null || L.size() >= 2) continue;
+                L.add(a.title.toString());
+                I.add(a.actionIntent);
+            }
+            L.add("Open");
+            I.add(n.contentIntent);
+            show(c, "\uD83D\uDD14", t, b, L.toArray(new String[0]), I.toArray(new PendingIntent[0]), sbn.getTag(), sbn.getId(), L.size() > 1 ? 30000 : 20000);
         } catch (Exception ignored) {}
     }
 
@@ -2358,6 +2417,9 @@ edit(MAN, '''    <uses-permission android:name="android.permission.INTERNET" />'
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <queries>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>

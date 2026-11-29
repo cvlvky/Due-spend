@@ -1,4 +1,42 @@
-PERSONAL DIARY (version 39, formerly Due & Spend)
+PERSONAL DIARY (version 40, formerly Due & Spend)
+
+NEW IN VERSION 40
+- The Dues calendar is now a full calendar. Each day shows its Tamil date,
+  and the month line shows the Tamil months and the year (Parabhava).
+  Holidays are in red, festivals and reminders have dots, the full moon
+  and new moon are marked, and dues are underlined as before.
+- Holidays built in: Tamil Nadu government holidays (2026 and 2027 lists),
+  Qatar holidays (Sports Day, Eid al-Fitr and Eid al-Adha, National Day,
+  March bank holiday) and India national holidays. Later years are worked
+  out ahead; Eid days are marked "expected" until confirmed.
+- Tamil festivals for any year, on the days Tamil Nadu keeps them: Bhogi,
+  Pongal, Thai Poosam, Maha Shivaratri, Masi Magam, Panguni Uthiram, Tamil
+  New Year, Chithra Pournami, Vaikasi Visakam, Aadi Perukku, Aadi Amavasai,
+  Varalakshmi Vratham, Krishna Jayanthi, Vinayagar Chathurthi, Mahalaya
+  Amavasai, Navaratri, Ayudha Pooja, Vijayadasami, Deepavali, Kanda Sashti,
+  Karthigai Deepam, Vaikunta Ekadasi, Arudra Darisanam and more.
+- Fasting and temple days: Pournami, Amavasai, Ekadasi, Pradosham, Sashti,
+  Sankatahara Chathurthi, Masa Shivaratri, Karthigai, Purattasi Saturdays
+  and Aadi Fridays.
+- Tap any day: the Tamil date, tithi and star with their end times,
+  sunrise and sunset, Rahu kalam, Yamagandam and Kuligai for Doha (or
+  Chennai, Madurai, Coimbatore and other towns), and everything on that day.
+- Reminders tab (on Dues): reminders and appointments with time, place,
+  doctor or person, phone, for whom, and alerts at the time or before (1
+  day and 1 hour before for appointments). Repeat daily, weekly, monthly,
+  yearly, or by the Tamil calendar: every Pournami, Amavasai, Ekadasi,
+  Pradosham, Sashti, Chathurthi, Karthigai, or every year by Tamil month and
+  star (star birthdays) or Tamil month and tithi (thithi). Mark done, add
+  the next visit, or mark cancelled; past ones are kept.
+- Alerts come exactly on time, with Done and Snooze 10 min on the
+  notification and on the pop-up card. Festival and holiday alerts at 7 AM
+  (and the evening before, if you want), birthdays in the morning.
+- Import birthdays and important dates: from the phone's contacts, from a
+  calendar file (.ics from Google Calendar or Outlook), or from a list
+  ("Name, date, birthday"). You see the list and tick what to add; ones
+  already in the app are left out.
+- "Add all to calendar" now includes reminders, appointments and birthdays.
+- Home shows today's Tamil date and today's reminders and festivals.
 
 NEW IN VERSION 39
 - Every entry keeps the message it came from: the SMS, email or app
