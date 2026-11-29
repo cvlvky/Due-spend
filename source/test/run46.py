@@ -10,7 +10,7 @@ try:
   c,pg=h.page(native=True);E=pg.evaluate;pg.set_viewport_size({"width":412,"height":915})
   E('S.cfg.ntfAuto=true;S.cfg.payLog=[];S.cfg.smsq=%s;S.acc.push({id:"a5",name:"QIB Savings",type:"bank",cur:"QAR",open:0});save();tab="home";render()'%Q)
   pg.wait_for_timeout(200)
-  ok('Home has five quick actions',pg.locator('#app .qa button').count()==5 and pg.inner_text('#app .qa .qab')=="3")
+  ok('Home has five quick actions and five shortcuts',pg.locator('#app .qa button').count()==10 and pg.inner_text('#app .qa .qab')=="3")
   pg.click('#app .qa [data-act="qaReview"]');pg.wait_for_selector('#over #rvcard')
   ok('Review opens Quick review when payments wait',"1 of 3" in pg.inner_text('#over .rvtop') and "BAKERY ONE" in pg.inner_text('#over'))
   n0=E('S.tx.length');pg.click('#over .rvcats .fchip:nth-child(2)');cat=E('document.querySelector("#rvcard").dataset.cat')
@@ -77,6 +77,6 @@ try:
   pg.click('#over .x');E('tab="spend";render()');pg.wait_for_timeout(150);ok('category icons are coloured',E('[...document.querySelectorAll("#app .row .ci")].some(c=>c.style.background.includes("color-mix"))'))
   for tb in ['home','dates','invest','acc','spend','rep']:
     E('tab=%s;render()'%json.dumps(tb));ok('tab '+tb+' renders','couldn’t be shown' not in pg.inner_text('#app'))
-  E('S.cfg.lang="ta";tab="home";render()');pg.wait_for_timeout(150);ok('Tamil: quick actions show',pg.locator('#app .qa button').count()==5);E('S.cfg.lang="";save()')
+  E('S.cfg.lang="ta";tab="home";render()');pg.wait_for_timeout(150);ok('Tamil: quick actions show',pg.locator('#app .qa button').count()==10);E('S.cfg.lang="";save()')
 finally:
   h.done()

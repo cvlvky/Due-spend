@@ -22,8 +22,9 @@ const dropStarter=()=>{if(!hasData()&&S.acc.length==1&&!S.acc[0].ut&&!+S.acc[0].
 const SK="ds-sync";let SY={};try{SY=JSON.parse(localStorage.getItem(SK)||"{}")||{}}catch(e){}
 const syv=()=>{try{localStorage.setItem(SK,JSON.stringify(SY))}catch(e){}};
 let fdb=null,unsub=null,pushT=null,me=null,started=false;
+let syChg=0;/* counts local saves, so an upload that finishes after a new save doesn't wipe it */
 const sset=t=>{if(/^Synced/.test(t)){SY.lastOk=Date.now();syv()}sstat=t;try{const e=$("#sstat");if(e)e.textContent=t}catch(x){}};
-function syncMark(){if(SY.on&&!SY.applying){SY.dirty=true;syv();clearTimeout(pushT);pushT=setTimeout(pushNow,1500)}}
+function syncMark(){if(!SY.applying)syChg++;if(SY.on&&!SY.applying){SY.dirty=true;syv();clearTimeout(pushT);pushT=setTimeout(pushNow,1500)}}
 function loadFB(){return new Promise((res,rej)=>{if(window.firebase)return res();const u=["app","auth","firestore"].map(n=>`https://www.gstatic.com/firebasejs/10.12.2/firebase-${n}-compat.js`);let i=0;(function nx(){if(i>=u.length)return res();const s=document.createElement("script");s.src=u[i++];s.onload=nx;s.onerror=()=>rej(new Error("load"));document.head.appendChild(s)})()})}
 async function syncStart(){if(started||!SY.cfg||!SY.space)return;
   try{await loadFB();if(!firebase.apps.length)firebase.initializeApp(SY.cfg);fdb=firebase.firestore();started=true;
@@ -49,19 +50,19 @@ function listen(){if(unsub)unsub();const ref=fdb.collection("spaces").doc(SY.spa
 function applySnap(d,R){SY.applying=true;try{if(!SY.force){takeRemote(R,d.gen,SY.gen,!!SY.dirty);SY.gen=d.gen||0}SY.size=(d.data||"").length+(d.z||"").length+(+d.n||0)*SYLIM;syv();persist();render()}catch(e){console.warn(e)}SY.applying=false;
   sset("Synced "+hhmm()+(d.by&&me&&d.by!==me.email?" · last edit by "+d.by:""));if(SY.dirty||SY.force)pushNow()}
 async function pushNow(){if(!fdb||!me||!me.emailVerified||!SY.space)return;
-  try{const ref=fdb.collection("spaces").doc(SY.space),force=!!SY.force;let merged,gen,adopt=false;
+  try{const ref=fdb.collection("spaces").doc(SY.space),force=!!SY.force;let merged,gen,adopt=false,c0=syChg;
     await fdb.runTransaction(async t=>{const sn=await t.get(ref),d=sn.exists?sn.data():null;adopt=false;
       /* someone restored a backup since this phone last synced: take their copy instead of merging old records back in */
       if(d&&!force&&SY.gen!=null&&(d.gen||0)>(SY.gen||0)){merged=normR(await unpackDoc(d,async i=>{const x=await t.get(partRef(i));return x.exists?x.data():null}));gen=d.gen||0;adopt=true;return}
       gen=Math.max(d&&d.gen||0,SY.gen||0)+(force?1:0);
       const R=d&&!force?await unpackDoc(d,async i=>{const x=await t.get(partRef(i));return x.exists?x.data():null}):{};
-      merged=force||!d?{...Object.fromEntries(COLLS.map(c=>[c,S[c]])),del:S.del,prefs:prefsOut()}:mergeCalc(R,true);
+      c0=syChg;merged=force||!d?{...Object.fromEntries(COLLS.map(c=>[c,S[c]])),del:S.del,prefs:prefsOut()}:mergeCalc(R,true);
       const P=await packData(merged),mem=d?(d.members||[]):[me.email,...(SY.members||[])],h=uid(),ts=Date.now();SY.size=P.size;
       P.parts.forEach((x,i)=>t.set(partRef(i),{members:mem,h,s:x,i,ts}));for(let i=P.n;i<(+(d&&d.n)||0);i++)t.delete(partRef(i));
       t.set(ref,{data:P.data,z:P.z,n:P.n,h,members:mem,by:me.email,ts,gen})});
     if(adopt){SY.applying=true;COLLS.forEach(c=>{if(Array.isArray(merged[c]))S[c]=merged[c]});S.del=merged.del||[];if(merged.prefs){S.cfg.pu=0;prefsIn(merged.prefs)}mig();SY.gen=gen;SY.dirty=false;syv();persist();SY.applying=false;sset("Synced "+hhmm()+" · took the restored copy");render();return}
     /* a restore that started while this upload was running still needs its own upload */
-    const later=!force&&SY.force;SY.applying=true;if(!later){COLLS.forEach(c=>S[c]=merged[c]);S.del=merged.del;prefsIn(merged.prefs);mig()}SY.gen=gen;if(force)SY.force=false;SY.dirty=later;syv();persist();SY.applying=false;sset("Synced "+hhmm());render();if(later)pushNow()}
+    const later=!force&&SY.force,moved=syChg!=c0;SY.applying=true;if(!later){if(moved)mergeInto(merged,true);else{COLLS.forEach(c=>S[c]=merged[c]);S.del=merged.del;prefsIn(merged.prefs);mig()}}SY.gen=gen;if(force)SY.force=false;SY.dirty=later||moved;syv();persist();SY.applying=false;sset("Synced "+hhmm());render();if(later)pushNow();else if(moved){clearTimeout(pushT);pushT=setTimeout(pushNow,800)}}
   catch(e){SY.applying=false;sset("Sync error: "+(e.code||e.message))}}
 function syncForm(){sheet(`<h2>Google sync</h2><p class="sub">Shares your data live with people you invite. It works in the installed app. See SETUP-SYNC.txt for the one-time setup.</p>${F("f_scode","Have a setup code? Paste it here","","text",'placeholder="DS1.…" autocomplete="off"')}<div class="acts"><button class="btn ghost" data-act="useCode">Use setup code</button></div><p class="note" style="text-align:center">or enter the details yourself</p><label for="f_cfg">Firebase config (paste the lines with apiKey, projectId and so on)</label><textarea id="f_cfg" rows="4" placeholder='apiKey: "...", authDomain: "...", projectId: "..."'>${esc(SY.cfg?Object.entries(SY.cfg).map(([k,x])=>k+': "'+x+'"').join(",\n"):"")}</textarea>${F("f_sp","Space ID (same on every phone)",SY.space||"home-"+uid().slice(0,5))}<div class="acts"><button class="btn" data-act="syncSave">Save settings</button></div><p class="note" id="sstat">${esc(sstat)}</p>`+
   (SY.on?`<h3>Sign in</h3>${F("f_se","Email",me&&me.email||SY.email||"","email",'autocomplete="username"')}${F("f_sp2","Password (8 or more characters)","","password",'autocomplete="current-password"')}<div class="acts"><button class="btn" data-act="syncEmailIn">Sign in</button><button class="btn ghost" data-act="syncEmailNew">Create account</button></div><div class="acts"><button class="btn ghost sm" data-act="syncVerified">I’ve confirmed my email</button><button class="btn ghost sm" data-act="syncReset">Forgot password</button></div>${isApp()?"":`<div class="acts"><button class="btn ghost" data-act="syncIn">Sign in with Google</button></div>`}<div class="acts"><button class="btn ghost" data-act="syncNow">Sync now</button></div>${F("f_em","Invite someone (their Google email)","","email",'placeholder="name@gmail.com"')}<div class="acts"><button class="btn ghost" data-act="addMember">Add person</button><button class="btn del" data-act="syncOff">Turn off</button></div><p class="note">${(SY.members||[]).map(esc).join(", ")}</p><p class="note">Attached files and the recycle bin are not synced. The QAR rate, fixed-cost categories and savings challenge are. Update the app on every phone before syncing.</p>${setupCard()}`:""))}

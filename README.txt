@@ -1,4 +1,36 @@
-PERSONAL DIARY (version 41, formerly Due & Spend)
+PERSONAL DIARY (version 42, formerly Due & Spend)
+
+NEW IN VERSION 42
+- One payment, one alert. When the same payment is told by a bank SMS, the
+  bank app, Google Wallet and an email, the phone asks once. An alert that
+  an app shows again, or updates a minute later with slightly different
+  words, doesn't pop up again. Two real payments at the same shop some
+  minutes apart are still both asked about.
+- Payment review shows each payment once. The other messages about it are
+  listed under it ("Also told by ..."), with "Not the same payment?" to add
+  one if it really was a second payment.
+- Bigger, clearer home-screen widget: larger text, today's plan, then
+  COMING UP with the next days' reminders, appointments, dues, festivals
+  and birthdays. On a small widget it shows fewer lines instead of cutting
+  words; make it taller to see more.
+- New Calendar widget (long-press the home screen, Widgets, Personal Diary,
+  "Diary calendar"): the month with the Tamil date on every day, holidays
+  in red, dots for festivals, reminders, birthdays, dues and notes, Pournami
+  and Amavasai, and today's Tamil date with Rahu kalam. Tap a day to open
+  it; the arrows show other months.
+- New Notes widget ("Diary notes"): pinned notes and checklists, with
+  + Note to write one straight from the home screen.
+- Notes and checklists: Dues, then Notes (or 📝 Notes on Home). Colours,
+  pin to Home and the widget, tick list items, a day so the note shows in
+  the calendar, search, archive and share to WhatsApp. Notes sync between
+  phones like everything else.
+- Tools (🧰 on Home): QAR/INR converter with the transfer fee, EMI
+  calculator, Qatar gratuity, gold value (grams, pavan or tola), split a
+  bill, savings goal, date calculator, FD/RD maturity, land and area
+  (cent, ground, acre) and a world clock.
+- A second row of shortcuts on Home: Notes, Tools, Calendar, Remind, Diary.
+- Sync fix: an entry made on one phone while a sync upload was running
+  could be lost; it now stays and is sent with the next upload.
 
 NEW IN VERSION 41
 - The home-screen widget shows TODAY'S PLAN: the date with the Tamil date,

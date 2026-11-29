@@ -22,7 +22,8 @@ try:
   ev=E('S.evts[0]');ok('event saved and past entries in range added',ev and ev['budget']==50000 and E('S.tx.find(x=>x.id=="old1").tags.includes("ev:"+S.evts[0].id)'))
   E('qForm("out")');pg.fill('#f_amt','800');pg.fill('#f_cat','Food');pg.select_option('#f_acc','a1');pg.click('#over [data-act="saveTx"]');pg.wait_for_timeout(300)
   ok('new expense during the trip tagged',E('S.tx[S.tx.length-1].tags.includes("ev:"+S.evts[0].id)'))
-  ok('spent vs budget',abs(E('evSpent(S.evts[0])')-2000)<1,E('evSpent(S.evts[0])'))
+  seedIn=E('S.tx.filter(x=>x.kind=="out"&&x.id!="old1"&&x.id!=S.tx[S.tx.length-1].id&&(x.tags||[]).includes("ev:"+S.evts[0].id)).reduce((s,x)=>s+cv(x.amt,x.cur||"INR","INR"),0)')
+  ok('spent vs budget',abs(E('evSpent(S.evts[0])')-2000-seedIn)<1,[E('evSpent(S.evts[0])'),seedIn])
   E('tab="spend";render()');t=pg.inner_text('#app');ok('trips & events on Spend','Trips & events' in t and 'India trip' in t)
   pg.click('#app [data-act="evOpen"]');ok('event sheet with categories','By category' in pg.inner_text('#over') and 'Food' in pg.inner_text('#over'));pg.click('#over .x')
   # 3 shopping list
