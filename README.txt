@@ -1,4 +1,32 @@
-PERSONAL DIARY (version 40, formerly Due & Spend)
+PERSONAL DIARY (version 41, formerly Due & Spend)
+
+NEW IN VERSION 41
+- The home-screen widget shows TODAY'S PLAN: the date with the Tamil date,
+  money left to spend (and what was spent today), then today's
+  appointments and reminders with their times, dues, holidays, festivals
+  and birthdays, what's next after today, and one line for anything that
+  needs a look. The app writes a week ahead, so the plan turns over at
+  midnight and drops what's over even when the app isn't opened. Tap the
+  plan to open the day; tap the warning line for Payment review (or Home).
+  Make the widget a little taller to see more of the day.
+- No more pop-ups for payments already handled: whatever you add, skip or
+  match in the app is never asked about again on the phone, a bank app
+  showing an old alert again doesn't pop up, and messages about payments
+  more than two days old don't pop up either. Opening a pop-up for a
+  payment that's already saved shows that entry.
+- "Was this you?" asks only about new payments dated in the last few days,
+  never about old ones just brought in from a statement; ones left alone
+  for a week stop asking.
+- Balances are added in whole paise and fils, so long histories never
+  drift and a bad amount can't spoil a balance.
+- Books check-up (Settings, and on Home when needed): entries in a deleted
+  account, transfers missing the other side, entries in another currency
+  than their account, missing amounts, broken or far-future dates, and
+  dues with no date, with one-tap fixes (and Undo).
+- Damaged or old records (an unknown repeat, a missing date) no longer
+  stop a screen. The Insights screen works again.
+- Faster with thousands of entries, and old sync records and logs are
+  trimmed once a day so the app stays light for years.
 
 NEW IN VERSION 40
 - The Dues calendar is now a full calendar. Each day shows its Tamil date,

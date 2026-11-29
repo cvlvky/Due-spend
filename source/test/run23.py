@@ -63,7 +63,7 @@ try:
   pg.click('#app [data-act="calAll"]');ok('calendar sheet',pg.locator('#over [data-act="ics"]').count()==1);pg.click('#over .x')
   # ---- widget ----
   E('__calls.length=0;nativeWidget()');pg.wait_for_timeout(300)
-  w=E('__calls.filter(c=>c[1]=="setWidget").pop()');ok('widget gets the attention list',w and w[2].get('line3','').startswith('• ') and w[2].get('line1'),w)
+  w=E('__calls.filter(c=>c[1]=="setWidget").pop()');ok('widget gets the attention list',w and w[2].get('attn','').startswith('⚠') and w[2].get('line1'),w)
   # ---- Tamil ----
   E('tab="home";render();settings()');pg.click('#over #set_lang');pg.wait_for_timeout(300)
   ok('nav in Tamil',pg.locator('#nav button[data-id="home"] span').inner_text()=='முகப்பு')

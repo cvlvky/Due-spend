@@ -32,7 +32,7 @@ try:
     ok('due reminders scheduled with Mark paid',len(due)>=4 and all(n.get('actionTypeId')=='DUE' for n in due if 'FD' not in n['title'] and 'Health' not in n['title']) and all(n['schedule']['at'].endswith('Z') for n in N),due[:1])
     ok('evening summaries scheduled',6<=len(daily)<=7 and 'tomorrow' in daily[0]['body'].lower(),daily[:1])
     ok('budget alert sent once',len([n for n in N if 8000<=n['id']<9000])==1)
-    w=E('window.__n.widget'); ok('widget text set',('overdue' in w['line1'] or 'In ' in w['line1']) and w['line2'].startswith('Safe to spend'),w)
+    w=E('window.__n.widget'); ok('widget text set',E('today()') in json.loads(w['plan'])['days'] and w['line1'] and w['line2'].startswith('Safe to spend'),w)
     ok('weekly backup saved to Downloads',E('window.__n.saved.name').startswith('personal-diary-backup-') and E('S.cfg.autoBk')==E('today()'))
     # Mark paid from the notification
     d1=E('S.dates.find(d=>d.id=="d1").date'); E('window.__n.listeners["LocalNotifications.localNotificationActionPerformed"]({actionId:"paid",notification:{extra:{due:"d1"}}})')
