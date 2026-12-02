@@ -7,7 +7,7 @@ function docForm(d){attInit(d&&d.att);d=d||null;sheet(`<h2>${d?"Edit document":"
 const docAlerts=()=>S.docs.filter(d=>d.exp&&dl(d.exp)<=(+d.rem||30)).map(d=>[dl(d.exp),d.name+" · "+(dl(d.exp)<0?"expired "+fmt(d.exp):"expires "+when(dl(d.exp)).toLowerCase()),""]);
 
 /* who added an entry (when sync is signed in) */
-const byName=e=>String(e||"").split("@")[0];
+const byName=e=>typeof mName=="function"?mName(e):String(e||"").split("@")[0];
 const byTag=x=>x.by&&S.tx.some(q=>q.by&&q.by!=x.by)?" · by "+esc(byName(x.by)):"";
 
 /* days with no everyday spending */

@@ -266,3 +266,5 @@ nav button[hidden]{display:none!important}.segn{display:grid!important;grid-temp
 .hbgrid{display:grid;grid-template-columns:minmax(0,1fr) repeat(7,30px) 40px;gap:6px 4px;align-items:center;margin:8px 0}.hbgrid>small{text-align:center;color:var(--mute);font-size:12px}.hbgrid>b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hbd{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--onpri);font-weight:800;cursor:pointer;padding:0}.hbd.on{background:var(--pri);border-color:var(--pri)}
 .tdots .g{background:#8e7cf0}
+/* v45: no Saved tab unless an entry already is one */
+#q_k button[data-id="save"].ghost{display:none}

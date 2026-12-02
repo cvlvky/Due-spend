@@ -1,7 +1,7 @@
 "use strict";
 /* ===== core: constants, state, small helpers ===== */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const K="due-and-spend.v1",DEFRATE=26,VER="44";
+const K="due-and-spend.v1",DEFRATE=26,VER="45";
 const COLLS=["acc","tx","dates","inv","loans","goals","bud","rec","docs","subs","sacc","tpl","fam","moi","lend","chq","trips","evts","shop","prices","notes","chal","pdays","gideas"],LOCAL=["cfg","nw","bin","del","mk","mkh"];
 const blank=()=>({acc:[],tx:[],dates:[],inv:[],loans:[],goals:[],bud:[],rec:[],docs:[],subs:[],sacc:[],tpl:[],fam:[],moi:[],lend:[],bin:[],del:[],mk:null,mkh:{},nw:{},cfg:{rate:DEFRATE,view:"INR"}});
 let S=blank(),tab="home",mon="",qs="",sstat="Sync off";
@@ -71,4 +71,4 @@ const whoAmI=()=>{try{return me&&me.emailVerified&&me.email||""}catch(e){return 
 const stamp=(o,old)=>{o.ct=(old&&old.ct)||o.ct||Date.now();o.ut=Date.now();const w=whoAmI();if(w&&!o.by)o.by=w;return o};
 function put(c,o){const i=S[c].findIndex(x=>x.id==o.id);if(i<0)S[c].push(o);else S[c][i]=o;return o}
 function done(){save();sheet("");render()}
-const stampNote=o=>o&&o.ct?`<p class="note">Added ${fmt(iso(new Date(o.ct)))}${o.ut&&o.ut-o.ct>60000?" · edited "+fmt(iso(new Date(o.ut))):""}</p>`:"";
+const stampNote=o=>o&&o.ct?`<p class="note">Added ${fmt(iso(new Date(o.ct)))}${o.by&&typeof mName=="function"?" by "+esc(mName(o.by)):""}${o.ut&&o.ut-o.ct>60000?" · edited "+fmt(iso(new Date(o.ut))):""}</p>`:"";

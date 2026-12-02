@@ -1,4 +1,22 @@
-PERSONAL DIARY (version 44, formerly Due & Spend)
+PERSONAL DIARY (version 45, formerly Due & Spend)
+
+NEW IN VERSION 45
+- Pop-ups stay on the screen until you answer them, over any app: payments
+  found in SMS, bank apps, wallets and email, and the app's own reminders
+  (dues, bills, subscription renewals, appointments, documents, birthdays).
+  Several wait in a queue ("1 of 3"). Later brings one back in 15 minutes.
+- Pick the category right on the payment pop-up; it goes on the entry.
+- A special tone plays when a pop-up appears and again every minute (up to
+  5 times) until answered. Settings, then Pop-ups and tone: choose what pops
+  up, the Personal Diary chime, the phone's tone or any tone you pick, vibrate,
+  and whether reminders ring on silent like an alarm.
+- Payments still waiting come back after the phone or the app restarts.
+- Simpler entry form: no Saved tab, no Paid to / from, no Tags (old values
+  are kept).
+- The category comes from the bank message when you open an entry without
+  one: your past choice for that payee, shops, bills, exchange houses, and
+  Family when money goes to one of your family members.
+- Each entry shows who added it; give each person a name in What to share.
 
 NEW IN VERSION 44
 - What to share (Google sync, then What to share): the admin of the

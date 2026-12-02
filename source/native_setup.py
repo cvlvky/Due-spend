@@ -138,6 +138,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.speech.RecognizerIntent;
 import androidx.activity.result.ActivityResult;
+import android.media.RingtoneManager;
 import com.getcapacitor.annotation.ActivityCallback;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -720,6 +721,68 @@ public class DueNativePlugin extends Plugin {
                 call.reject("Calendar: " + e.getMessage());
             }
         }).start();
+    }
+
+    /** Categories, learned shops and word rules for the pop-up's category chips. */
+    @PluginMethod
+    public void popCats(PluginCall call) {
+        DuePopup.sp(getContext()).edit().putString("cats", call.getData().toString()).apply();
+        call.resolve();
+    }
+
+    /** How pop-ups behave: tone, repeat, vibrate, ring on silent, and which kinds pop up. */
+    @PluginMethod
+    public void popPrefs(PluginCall call) {
+        SharedPreferences p = DuePopup.sp(getContext());
+        SharedPreferences.Editor e = p.edit();
+        JSObject d = call.getData();
+        String[] keys = {"rep", "vib", "alarm", "k_pay", "k_due", "k_rem", "k_doc", "k_bd", "k_fest", "k_budget"};
+        for (String k : keys) if (d.has(k)) e.putBoolean(k, d.optBoolean(k));
+        if (d.has("tone")) e.putString("tone", d.optString("tone", "chime"));
+        e.apply();
+        JSObject r = new JSObject();
+        for (String k : keys) r.put(k, p.getBoolean(k, !"alarm".equals(k) && !"k_budget".equals(k)));
+        String tone = p.getString("tone", "chime");
+        r.put("tone", tone);
+        if (tone.startsWith("content:")) try { r.put("name", RingtoneManager.getRingtone(getContext(), Uri.parse(tone)).getTitle(getContext())); } catch (Exception ignored) {}
+        r.put("ovl", DuePopup.allowed(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void popTest(PluginCall call) {
+        if (!DuePopup.on(getContext())) { call.reject("Pop-ups are not allowed over other apps"); return; }
+        DuePopup.test(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void popResume(PluginCall call) {
+        DuePopup.resume(getContext());
+        call.resolve();
+    }
+
+    /** The phone's own tone picker; the tone chosen plays for pop-ups. */
+    @PluginMethod
+    public void pickTone(PluginCall call) {
+        Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL);
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Tone for pop-ups");
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
+        try { startActivityForResult(call, i, "toneResult"); } catch (Exception e) { call.reject("No tone picker on this phone"); }
+    }
+
+    @ActivityCallback
+    private void toneResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri u = result != null && result.getData() != null ? result.getData().getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI) : null;
+        if (u == null) { call.reject("No tone picked"); return; }
+        DuePopup.sp(getContext()).edit().putString("tone", u.toString()).apply();
+        JSObject r = new JSObject();
+        r.put("tone", u.toString());
+        try { r.put("name", RingtoneManager.getRingtone(getContext(), u).getTitle(getContext())); } catch (Exception ignored) {}
+        call.resolve(r);
     }
 
     /** Share a note or any text to WhatsApp, mail and other apps. */
@@ -2081,6 +2144,11 @@ public class DueNotifListener extends NotificationListenerService {
     private static final Pattern PROMO = Pattern.compile("(?i)get up to|\\boffers?\\b|coupon|% off|\\bwin\\b|limited time|hurry|claim now|scratch card|recharge now|shop now");
 
     @Override
+    public void onNotificationRemoved(StatusBarNotification sbn) {
+        try { if (sbn != null && getPackageName().equals(sbn.getPackageName())) DuePopup.drop(this, "own:" + sbn.getTag() + ":" + sbn.getId()); } catch (Exception ignored) {}
+    }
+
+    @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         try {
             if (sbn == null) return;
@@ -2222,6 +2290,7 @@ public class DueNotifListener extends NotificationListenerService {
     @Override
     public void onListenerConnected() {
         getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("conn", System.currentTimeMillis()).apply();
+        DuePopup.resume(this);
     }
 
     @Override
@@ -2590,7 +2659,29 @@ public class DuePay {
         return out;
     }
 
-    private static PendingIntent act(Context c, String id, int nid, String what) {
+    /** Opens Payment review at this payment. */
+    static PendingIntent openPi(Context c, String id, int nid) {
+        Intent open = new Intent(c, MainActivity.class);
+        open.setAction("com.personaldiary.app.PAY_OPEN");
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        open.putExtra("add", "review");
+        open.putExtra("payid", id);
+        return PendingIntent.getActivity(c, nid * 4 + 3, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static boolean answered(Context c, String id) {
+        try { return new JSONObject(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("done", "{}")).has(id); } catch (Exception e) { return false; }
+    }
+
+    /** The category picked on the pop-up goes with the answer to the app. */
+    static synchronized void setCat(Context c, String id, String cat) {
+        try {
+            SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            p.edit().putString("pcat", trim(new JSONObject(p.getString("pcat", "{}")).put(id, cat), 100)).apply();
+        } catch (Exception ignored) {}
+    }
+
+    static PendingIntent act(Context c, String id, int nid, String what) {
         Intent i = new Intent(c, DuePayAction.class);
         i.setAction("com.personaldiary.app.PAY_" + what.toUpperCase(Locale.US));
         i.putExtra("id", id);
@@ -2626,7 +2717,8 @@ public class DuePay {
             .setContentText(text)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(added ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(added ? 0 : NotificationCompat.DEFAULT_ALL)
+            .setDefaults(added || (DuePopup.on(c) && DuePopup.kindOn(c, "pay")) ? 0 : NotificationCompat.DEFAULT_ALL)
+            .setSilent(!added && DuePopup.on(c) && DuePopup.kindOn(c, "pay"))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(pub)
@@ -2642,7 +2734,7 @@ public class DuePay {
             b.addAction(0, "Skip", act(c, id, nid, "skip"));
         }
         NotificationManagerCompat.from(c).notify(nid, b.build());
-        if (!added) DuePopup.pay(c, title, text, tr ? "Add transfer" : in ? "Add income" : "Add expense", act(c, id, nid, "add"), act(c, id, nid, "skip"), po);
+        if (!added) DuePopup.pay(c, id, nid, o.optString("kind"), title, text, tr ? "Add transfer" : in ? "Add income" : "Add expense", act(c, id, nid, "add"), act(c, id, nid, "skip"), po);
     }
 
     /** The answer for a payment (and for the same payment from other alerts). */
@@ -2665,6 +2757,8 @@ public class DuePay {
                 r.put("act", what);
                 r.put("t", now);
                 if (o != null) { r.put("amt", o.optDouble("amt")); r.put("cur", o.optString("cur")); r.put("kind", o.optString("kind")); }
+                String pc = new JSONObject(p.getString("pcat", "{}")).optString(id, "");
+                if (!pc.isEmpty() && "add".equals(what)) r.put("cat", pc);
                 a.put(r);
                 done.put(x, what);
             }
@@ -2672,6 +2766,9 @@ public class DuePay {
             for (int i = Math.max(0, a.length() - 100); i < a.length(); i++) out.put(a.get(i));
             p.edit().putString("acts", out.toString()).putString("done", trim(done, 800)).apply();
             if (fromUser) DueNativePlugin.payEvent(id, what);
+            java.util.ArrayList<String> gone = new java.util.ArrayList<>();
+            for (String x : ids) gone.add("pay:" + x);
+            DuePopup.drop(c, gone);
         } catch (Exception ignored) {}
     }
 
@@ -2692,6 +2789,9 @@ public class DuePay {
             Iterator<String> it = links.keys();
             while (it.hasNext()) { String d = it.next(), to = links.optString(d); if (all.contains(d) || all.contains(to)) { all.add(d); all.add(to); } }
             boolean changed = false;
+            java.util.ArrayList<String> gone = new java.util.ArrayList<>();
+            for (String id : all) if (id != null && !id.isEmpty() && !"app".equals(done.optString(id))) gone.add("pay:" + id);
+            if (!gone.isEmpty()) DuePopup.drop(c, gone);
             for (String id : all) {
                 if (id == null || id.isEmpty()) continue;
                 int n = nids.optInt(id, 0);
@@ -2769,13 +2869,21 @@ import android.app.ActivityOptions;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
 import android.text.TextUtils;
@@ -2785,41 +2893,77 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.app.NotificationManagerCompat;
+import java.util.ArrayList;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
-/** A card on top of whatever is on the screen, for a payment found and for the app's own alerts.
-    Phones that keep notification banners off still show it. Needs "Display over other apps". */
+/** The pop-up over other apps for payments and the app's own reminders. It stays on the screen until it is answered:
+    Add (with a category), Skip, a reminder's own buttons, or Later, which brings it back in 15 minutes. Several wait in
+    a queue, one at a time. A special tone plays when one appears and again every minute, up to 5 times, until it is
+    answered. Payments still waiting come back after the phone or the app restarts. */
 public class DuePopup {
     static final String PREFS = "due_popup";
     private static final Handler H = new Handler(Looper.getMainLooper());
+    private static final ArrayList<Item> Q = new ArrayList<>();
+    private static final ArrayList<Item> LATER = new ArrayList<>();
     private static View cur;
-    private static Runnable hide;
+    private static Item shown;
+    private static MediaPlayer mp;
+    private static Context app;
+    private static final Runnable AGAIN = () -> { if (shown != null && app != null) ring(app, shown); };
 
-    static boolean allowed(Context c) {
-        return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c);
+    static class Item {
+        String key, group, icon, title, text, payId, kind = "", guess = "", tag;
+        String[] labels;
+        PendingIntent[] acts;
+        int nid, payNid, rings;
+        boolean pay, alarm, rung;
+        String pick = "";
     }
 
-    static boolean wanted(Context c) {
-        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", true);
+    static SharedPreferences sp(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+
+    static boolean allowed(Context c) { return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c); }
+
+    static boolean wanted(Context c) { return sp(c).getBoolean("on", true); }
+
+    static boolean on(Context c) { return allowed(c) && wanted(c); }
+
+    static void set(Context ctx, boolean on) {
+        final Context c = ctx.getApplicationContext();
+        sp(c).edit().putBoolean("on", on).apply();
+        H.post(() -> draw(c));
     }
 
-    static boolean on(Context c) {
-        return allowed(c) && wanted(c);
+    /** Which kinds pop up: pay, due, rem, doc, bd, fest, budget. */
+    static boolean kindOn(Context c, String g) { return sp(c).getBoolean("k_" + g, !"budget".equals(g)); }
+
+    /** A payment found: Add with a category, Skip, Open. */
+    static void pay(Context c, String id, int payNid, String kind, String title, String text, String addLabel, PendingIntent add, PendingIntent skip, PendingIntent open) {
+        if (!on(c) || !kindOn(c, "pay")) return;
+        Item it = new Item();
+        it.key = "pay:" + id;
+        it.group = "pay";
+        it.pay = true;
+        it.payId = id;
+        it.payNid = payNid;
+        it.kind = kind == null ? "" : kind;
+        it.icon = "💳";
+        it.title = title;
+        it.text = text;
+        it.labels = new String[]{addLabel, "Skip", "Open"};
+        it.acts = new PendingIntent[]{add, skip, open};
+        it.guess = "tr".equals(it.kind) ? "" : guess(c, title + " " + text, it.kind);
+        it.pick = it.guess;
+        enqueue(c, it);
     }
 
-    static void set(Context c, boolean on) {
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply();
-    }
-
-    /** A payment found: what and where, with Add, Skip and Open. */
-    static void pay(Context c, String title, String text, String addLabel, PendingIntent add, PendingIntent skip, PendingIntent open) {
-        if (!on(c)) return;
-        show(c, "\uD83D\uDCB3", title, text, new String[]{addLabel, "Skip", "Open"}, new PendingIntent[]{add, skip, open}, null, 0, 25000);
-    }
-
-    /** One of the app's own alerts (a due bill, a document, a budget) on the pop-up channel. */
+    /** One of the app's own alerts (a due bill, a subscription, a reminder, an appointment, a document). */
     static void own(Context c, StatusBarNotification sbn) {
         try {
             if (sbn == null || !on(c) || Build.VERSION.SDK_INT < 26) return;
@@ -2827,8 +2971,12 @@ public class DuePopup {
             if (n == null || n.extras == null || !"pd_alerts".equals(n.getChannelId())) return;
             String t = str(n.extras.getCharSequence(Notification.EXTRA_TITLE)), b = str(n.extras.getCharSequence(Notification.EXTRA_TEXT));
             if (t.isEmpty() && b.isEmpty()) return;
-            java.util.ArrayList<String> L = new java.util.ArrayList<>();
-            java.util.ArrayList<PendingIntent> I = new java.util.ArrayList<>();
+            int id = sbn.getId();
+            String g = id >= 20000 && id < 21000 ? "rem" : id >= 21000 && id < 22000 ? "fest" : id >= 22000 && id < 23000 ? "bd"
+                : id >= 6500 && id < 7000 ? "bd" : id >= 7000 && id < 8000 ? "doc" : id >= 8000 && id < 9000 ? "budget" : "due";
+            if (!kindOn(c, g)) return;
+            ArrayList<String> L = new ArrayList<>();
+            ArrayList<PendingIntent> I = new ArrayList<>();
             if (n.actions != null) for (Notification.Action a : n.actions) {
                 if (a == null || a.actionIntent == null || a.title == null || L.size() >= 2) continue;
                 L.add(a.title.toString());
@@ -2836,127 +2984,353 @@ public class DuePopup {
             }
             L.add("Open");
             I.add(n.contentIntent);
-            show(c, "\uD83D\uDD14", t, b, L.toArray(new String[0]), I.toArray(new PendingIntent[0]), sbn.getTag(), sbn.getId(), L.size() > 1 ? 30000 : 20000);
+            Item it = new Item();
+            it.key = "own:" + sbn.getTag() + ":" + id;
+            it.group = g;
+            it.icon = "rem".equals(g) ? "⏰" : "doc".equals(g) ? "🪪" : "bd".equals(g) ? "🎂" : "fest".equals(g) ? "🪔" : "🔔";
+            it.title = t;
+            it.text = b;
+            it.labels = L.toArray(new String[0]);
+            it.acts = I.toArray(new PendingIntent[0]);
+            it.tag = sbn.getTag();
+            it.nid = id;
+            it.alarm = sp(c).getBoolean("alarm", false) && !"fest".equals(g) && !"budget".equals(g);
+            enqueue(c, it);
         } catch (Exception ignored) {}
     }
 
-    static void show(Context ctx, String icon, String title, String text, String[] labels, PendingIntent[] acts, String tag, int nid, long ms) {
+    /** The category the app would pick, from the words and shops it learned (sent by the app). */
+    static String guess(Context c, String text, String kind) {
+        try {
+            JSONObject j = new JSONObject(sp(c).getString("cats", "{}"));
+            String t = text == null ? "" : text.toLowerCase();
+            JSONObject pay = j.optJSONObject("payees");
+            if (pay != null) {
+                java.util.Iterator<String> it = pay.keys();
+                String best = "";
+                int len = 0;
+                while (it.hasNext()) {
+                    String k = it.next();
+                    if (k.length() >= 3 && k.length() > len && t.contains(k)) { best = pay.optString(k); len = k.length(); }
+                }
+                if (!best.isEmpty()) return best;
+            }
+            JSONArray rules = j.optJSONArray("rules");
+            for (int i = 0; rules != null && i < rules.length(); i++) {
+                JSONArray r = rules.optJSONArray(i);
+                if (r == null || r.length() < 2) continue;
+                String k = r.optString(2, "");
+                if (!k.isEmpty() && !k.equals(kind)) continue;
+                try { if (Pattern.compile(r.optString(0), Pattern.CASE_INSENSITIVE).matcher(t).find()) return r.optString(1); } catch (Exception ignored) {}
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    static void enqueue(Context ctx, Item it) {
         final Context c = ctx.getApplicationContext();
+        app = c;
         H.post(() -> {
-            try {
-                remove(c);
-                WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
-                float d = c.getResources().getDisplayMetrics().density;
-                LinearLayout card = new LinearLayout(c);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding((int) (16 * d), (int) (14 * d), (int) (14 * d), (int) (12 * d));
-                GradientDrawable bg = new GradientDrawable();
-                bg.setColor(Color.parseColor("#F2182824"));
-                bg.setCornerRadius(22 * d);
-                bg.setStroke((int) Math.max(1, d), Color.parseColor("#5546C9AB"));
-                card.setBackground(bg);
-                card.setElevation(10 * d);
-                LinearLayout head = new LinearLayout(c);
-                head.setOrientation(LinearLayout.HORIZONTAL);
-                head.setGravity(Gravity.CENTER_VERTICAL);
-                TextView ic = new TextView(c);
-                ic.setText(icon);
-                ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-                ic.setPadding(0, 0, (int) (10 * d), 0);
-                TextView tt = new TextView(c);
-                tt.setText(title);
-                tt.setTextColor(Color.WHITE);
-                tt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-                tt.setTypeface(Typeface.DEFAULT_BOLD);
-                tt.setMaxLines(2);
-                tt.setEllipsize(TextUtils.TruncateAt.END);
-                TextView x = new TextView(c);
-                x.setText("\u2715");
-                x.setContentDescription("Close");
-                x.setTextColor(Color.parseColor("#B3FFFFFF"));
-                x.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-                x.setPadding((int) (12 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
-                x.setOnClickListener(v -> remove(c));
-                head.addView(ic);
-                head.addView(tt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                head.addView(x);
-                card.addView(head);
-                if (text != null && !text.isEmpty()) {
-                    TextView bt = new TextView(c);
-                    bt.setText(text);
-                    bt.setTextColor(Color.parseColor("#DDFFFFFF"));
-                    bt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-                    bt.setMaxLines(3);
-                    bt.setEllipsize(TextUtils.TruncateAt.END);
-                    bt.setPadding((int) (30 * d), (int) (4 * d), 0, (int) (8 * d));
-                    card.addView(bt);
-                }
-                LinearLayout row = new LinearLayout(c);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.END);
-                for (int i = 0; i < labels.length; i++) {
-                    final PendingIntent pi = acts[i];
-                    if (pi == null) continue;
-                    TextView b = new TextView(c);
-                    b.setText(labels[i]);
-                    b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-                    b.setTypeface(Typeface.DEFAULT_BOLD);
-                    b.setTextColor(i == 0 ? Color.parseColor("#06231C") : Color.WHITE);
-                    GradientDrawable bb = new GradientDrawable();
-                    bb.setCornerRadius(16 * d);
-                    bb.setColor(i == 0 ? Color.parseColor("#46C9AB") : Color.parseColor("#26FFFFFF"));
-                    b.setBackground(bb);
-                    b.setPadding((int) (16 * d), (int) (9 * d), (int) (16 * d), (int) (9 * d));
-                    LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    bl.setMargins((int) (8 * d), 0, 0, 0);
-                    final String ft = tag;
-                    final int fn = nid;
-                    b.setOnClickListener(v -> {
-                        fire(c, pi);
-                        if (fn != 0) try { NotificationManagerCompat.from(c).cancel(ft, fn); } catch (Exception ignored) {}
-                        remove(c);
-                    });
-                    row.addView(b, bl);
-                }
-                card.addView(row);
-                /* swipe it away, up or to the side */
-                final float[] at = new float[2];
-                int oi = -1;
-                for (int i = 0; i < labels.length; i++) if ("Open".equals(labels[i]) && acts[i] != null) oi = i;
-                final PendingIntent tapPi = oi >= 0 ? acts[oi] : null;
-                final String tTag = tag;
-                final int tNid = nid;
-                card.setOnTouchListener((v, e) -> {
-                    if (e.getAction() == MotionEvent.ACTION_DOWN) { at[0] = e.getRawX(); at[1] = e.getRawY(); return true; }
-                    if (e.getAction() == MotionEvent.ACTION_UP) {
-                        float dx = e.getRawX() - at[0], dy = e.getRawY() - at[1];
-                        if (Math.abs(dx) > 70 * d || dy < -40 * d) { remove(c); return true; }
-                        /* a tap on the card opens it, like a notification */
-                        if (Math.abs(dx) < 12 * d && Math.abs(dy) < 12 * d && tapPi != null) {
-                            fire(c, tapPi);
-                            if (tNid != 0) try { NotificationManagerCompat.from(c).cancel(tTag, tNid); } catch (Exception ignored) {}
-                            remove(c);
-                        }
-                        return true;
-                    }
-                    return true;
-                });
-                LinearLayout wrap = new LinearLayout(c);
-                int m = (int) (10 * d);
-                wrap.setPadding(m, m, m, m);
-                wrap.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
-                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
-                lp.gravity = Gravity.TOP;
-                int sbId = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
-                lp.y = sbId > 0 ? c.getResources().getDimensionPixelSize(sbId) : (int) (28 * d);
-                wm.addView(wrap, lp);
-                cur = wrap;
-                hide = () -> remove(c);
-                H.postDelayed(hide, ms);
-            } catch (Exception ignored) {}
+            for (Item l : LATER) if (l.key.equals(it.key)) return;
+            for (int i = 0; i < Q.size(); i++) if (Q.get(i).key.equals(it.key)) { it.rung = Q.get(i).rung; Q.set(i, it); if (shown != null && shown.key.equals(it.key)) shown = it; draw(c); save(c); return; }
+            Q.add(it);
+            save(c);
+            draw(c);
         });
+    }
+
+    /** The payments still waiting, kept so they come back after a restart. */
+    static void save(Context c) {
+        try {
+            JSONArray a = new JSONArray();
+            ArrayList<Item> all = new ArrayList<>(Q);
+            all.addAll(LATER);
+            for (Item it : all) if (it.pay) a.put(new JSONObject().put("id", it.payId).put("nid", it.payNid).put("kind", it.kind).put("title", it.title).put("text", it.text).put("label", it.labels[0]));
+            sp(c).edit().putString("q", a.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    /** After the listener connects or the app opens: bring back payments still not answered. */
+    static void resume(Context c) {
+        try {
+            if (!on(c)) return;
+            JSONArray a = new JSONArray(sp(c).getString("q", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                String id = o.optString("id");
+                if (id.isEmpty() || DuePay.answered(c, id)) continue;
+                int nid = o.optInt("nid");
+                pay(c, id, nid, o.optString("kind"), o.optString("title"), o.optString("text"), o.optString("label", "Add"),
+                    DuePay.act(c, id, nid, "add"), DuePay.act(c, id, nid, "skip"), DuePay.openPi(c, id, nid));
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /** Answered (or Later): it leaves, and the next one shows. */
+    static void done(Context c, Item it, boolean later) {
+        Q.remove(it);
+        if (shown == it) shown = null;
+        stopRing();
+        if (later) LATER.add(it);
+        save(c);
+        if (later) H.postDelayed(() -> {
+            if (!LATER.remove(it)) return;
+            if (it.pay && DuePay.answered(c, it.payId)) { save(c); return; }
+            it.rung = false;
+            it.rings = 0;
+            enqueue(c, it);
+        }, 15 * 60000L);
+        draw(c);
+    }
+
+    private static int dp(Context c, float v) { return (int) (v * c.getResources().getDisplayMetrics().density); }
+
+    private static TextView chip(Context c, String label, boolean on) {
+        TextView b = new TextView(c);
+        b.setText(label);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        b.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        b.setTextColor(on ? Color.parseColor("#06231C") : Color.WHITE);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(c, 14));
+        g.setColor(on ? Color.parseColor("#FFD166") : Color.parseColor("#22FFFFFF"));
+        b.setBackground(g);
+        b.setPadding(dp(c, 12), dp(c, 7), dp(c, 12), dp(c, 7));
+        return b;
+    }
+
+    /** Draws the first in the queue, or takes the pop-up away when none is left. */
+    static void draw(Context c) {
+        try {
+            WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+            if (Q.isEmpty() || !on(c)) { remove(c); shown = null; stopRing(); return; }
+            Item it = Q.get(0);
+            boolean fresh = shown != it;
+            shown = it;
+            LinearLayout card = new LinearLayout(c);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(c, 16), dp(c, 14), dp(c, 14), dp(c, 12));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#F5182824"));
+            bg.setCornerRadius(dp(c, 22));
+            bg.setStroke(Math.max(1, dp(c, 1.5f)), Color.parseColor(it.pay ? "#AA46C9AB" : "#AAFFD166"));
+            card.setBackground(bg);
+            card.setElevation(dp(c, 12));
+            LinearLayout head = new LinearLayout(c);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            TextView ic = new TextView(c);
+            ic.setText(it.icon);
+            ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+            ic.setPadding(0, 0, dp(c, 10), 0);
+            TextView tt = new TextView(c);
+            tt.setText(it.title);
+            tt.setTextColor(Color.WHITE);
+            tt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            tt.setTypeface(Typeface.DEFAULT_BOLD);
+            tt.setMaxLines(2);
+            tt.setEllipsize(TextUtils.TruncateAt.END);
+            head.addView(ic);
+            head.addView(tt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (Q.size() > 1) {
+                TextView n = chip(c, "1 of " + Q.size(), false);
+                n.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                head.addView(n);
+            }
+            card.addView(head);
+            if (it.text != null && !it.text.isEmpty()) {
+                TextView bt = new TextView(c);
+                bt.setText(it.text);
+                bt.setTextColor(Color.parseColor("#E6FFFFFF"));
+                bt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+                bt.setMaxLines(4);
+                bt.setEllipsize(TextUtils.TruncateAt.END);
+                bt.setPadding(dp(c, 32), dp(c, 4), 0, dp(c, 8));
+                card.addView(bt);
+            }
+            if (it.pay && !"tr".equals(it.kind)) {
+                TextView cl = new TextView(c);
+                cl.setText("Category");
+                cl.setTextColor(Color.parseColor("#B3FFFFFF"));
+                cl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+                cl.setPadding(0, dp(c, 2), 0, dp(c, 4));
+                card.addView(cl);
+                HorizontalScrollView hs = new HorizontalScrollView(c);
+                hs.setHorizontalScrollBarEnabled(false);
+                LinearLayout chips = new LinearLayout(c);
+                chips.setOrientation(LinearLayout.HORIZONTAL);
+                ArrayList<String> cats = new ArrayList<>();
+                if (!it.guess.isEmpty()) cats.add(it.guess);
+                try {
+                    JSONArray a = new JSONObject(sp(c).getString("cats", "{}")).optJSONArray("in".equals(it.kind) ? "in" : "out");
+                    for (int i = 0; a != null && i < a.length() && cats.size() < 9; i++) { String s = a.optString(i); if (!s.isEmpty() && !cats.contains(s)) cats.add(s); }
+                } catch (Exception ignored) {}
+                for (String s : cats) {
+                    TextView b = chip(c, s, s.equals(it.pick));
+                    b.setOnClickListener(v -> { it.pick = s.equals(it.pick) ? "" : s; draw(c); });
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    lp.setMargins(0, 0, dp(c, 6), 0);
+                    chips.addView(b, lp);
+                }
+                hs.addView(chips);
+                if (!cats.isEmpty()) card.addView(hs);
+            }
+            LinearLayout row = new LinearLayout(c);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(c, 10), 0, 0);
+            TextView later = new TextView(c);
+            later.setText("Later");
+            later.setTextColor(Color.parseColor("#B3FFFFFF"));
+            later.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            later.setPadding(dp(c, 6), dp(c, 9), dp(c, 10), dp(c, 9));
+            later.setOnClickListener(v -> done(c, it, true));
+            row.addView(later, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            for (int i = 0; i < it.labels.length; i++) {
+                final PendingIntent pi = it.acts[i];
+                if (pi == null && !"OK".equals(it.labels[i])) continue;
+                final boolean first = i == 0;
+                TextView b = new TextView(c);
+                b.setText(first && it.pay && !it.pick.isEmpty() ? it.labels[i] + " · " + it.pick : it.labels[i]);
+                b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+                b.setTypeface(Typeface.DEFAULT_BOLD);
+                b.setTextColor(first ? Color.parseColor("#06231C") : Color.WHITE);
+                GradientDrawable bb = new GradientDrawable();
+                bb.setCornerRadius(dp(c, 16));
+                bb.setColor(first ? Color.parseColor("#46C9AB") : Color.parseColor("#26FFFFFF"));
+                b.setBackground(bb);
+                b.setPadding(dp(c, 14), dp(c, 10), dp(c, 14), dp(c, 10));
+                b.setMaxLines(1);
+                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                bl.setMargins(dp(c, 6), 0, 0, 0);
+                b.setOnClickListener(v -> {
+                    if (first && it.pay && !it.pick.isEmpty()) DuePay.setCat(c, it.payId, it.pick);
+                    if (pi != null) fire(c, pi);
+                    boolean open = "Open".equals(it.labels[it.labels.length - 1]) && pi == it.acts[it.acts.length - 1] && !first;
+                    if (it.nid != 0 && !open) try { NotificationManagerCompat.from(c).cancel(it.tag, it.nid); } catch (Exception ignored) {}
+                    done(c, it, open);
+                });
+                row.addView(b, bl);
+            }
+            card.addView(row);
+            /* a tap on the text opens it in the app; there is no swipe away: it waits to be answered */
+            int oi = -1;
+            for (int i = 0; i < it.labels.length; i++) if ("Open".equals(it.labels[i]) && it.acts[i] != null) oi = i;
+            final PendingIntent tapPi = oi >= 0 ? it.acts[oi] : null;
+            final float[] at = new float[2];
+            card.setOnTouchListener((v, e) -> {
+                if (e.getAction() == MotionEvent.ACTION_DOWN) { at[0] = e.getRawX(); at[1] = e.getRawY(); return true; }
+                if (e.getAction() == MotionEvent.ACTION_UP && tapPi != null && Math.abs(e.getRawX() - at[0]) < dp(c, 12) && Math.abs(e.getRawY() - at[1]) < dp(c, 12)) {
+                    fire(c, tapPi);
+                    done(c, it, true);
+                }
+                return true;
+            });
+            LinearLayout wrap = new LinearLayout(c);
+            int m = dp(c, 10);
+            wrap.setPadding(m, m, m, m);
+            wrap.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP;
+            int sbId = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
+            lp.y = sbId > 0 ? c.getResources().getDimensionPixelSize(sbId) : dp(c, 28);
+            remove(c);
+            wm.addView(wrap, lp);
+            cur = wrap;
+            if (fresh && !it.rung) { it.rung = true; ring(c, it); }
+        } catch (Exception ignored) {}
+    }
+
+    /** The special tone (or the one picked in the app), then again every minute up to 5 times while unanswered. */
+    static void ring(Context c, Item it) {
+        H.removeCallbacks(AGAIN);
+        SharedPreferences p = sp(c);
+        if (p.getBoolean("vib", true)) vibrate(c);
+        String tone = p.getString("tone", "chime");
+        if (!"off".equals(tone)) try {
+            AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            boolean quiet = am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL;
+            if (!quiet || it.alarm) {
+                Uri u = "chime".equals(tone) ? Uri.parse("android.resource://" + c.getPackageName() + "/raw/due_chime")
+                    : "system".equals(tone) ? RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) : Uri.parse(tone);
+                stopSound();
+                if (!play(c, u, it.alarm) && !"chime".equals(tone)) play(c, Uri.parse("android.resource://" + c.getPackageName() + "/raw/due_chime"), it.alarm);
+            }
+        } catch (Exception ignored) {}
+        if (p.getBoolean("rep", true) && it.rings < 4) { it.rings++; H.postDelayed(AGAIN, 60000); }
+    }
+
+    private static boolean play(Context c, Uri u, boolean alarm) {
+        MediaPlayer m = new MediaPlayer();
+        try {
+            m.setAudioAttributes(new AudioAttributes.Builder().setUsage(alarm ? AudioAttributes.USAGE_ALARM : AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            m.setDataSource(c, u);
+            m.setOnCompletionListener(x -> { try { x.release(); } catch (Exception ignored) {} if (mp == x) mp = null; });
+            m.prepare();
+            m.start();
+            mp = m;
+            return true;
+        } catch (Exception e) {
+            try { m.release(); } catch (Exception ignored) {}
+            return false;
+        }
+    }
+
+    static void vibrate(Context c) {
+        try {
+            Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
+            if (v == null) return;
+            long[] w = {0, 260, 160, 260};
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(w, -1));
+            else v.vibrate(w, -1);
+        } catch (Exception ignored) {}
+    }
+
+    static void stopSound() {
+        try { if (mp != null) { mp.stop(); mp.release(); } } catch (Exception ignored) {}
+        mp = null;
+    }
+
+    static void stopRing() {
+        H.removeCallbacks(AGAIN);
+        stopSound();
+    }
+
+    /** Answered somewhere else (in the app or from the notification): take it off the screen. */
+    static void drop(Context ctx, String key) {
+        java.util.ArrayList<String> one = new java.util.ArrayList<>();
+        one.add(key);
+        drop(ctx, one);
+    }
+
+    static void drop(Context ctx, java.util.List<String> keys) {
+        final Context c = ctx.getApplicationContext();
+        final java.util.HashSet<String> K = new java.util.HashSet<>(keys);
+        H.post(() -> {
+            boolean gone = false;
+            for (int i = Q.size() - 1; i >= 0; i--) if (K.contains(Q.get(i).key)) { Item it = Q.remove(i); gone = true; if (shown == it) { shown = null; stopRing(); } }
+            for (int i = LATER.size() - 1; i >= 0; i--) if (K.contains(LATER.get(i).key)) { LATER.remove(i); gone = true; }
+            if (!gone) return;
+            save(c);
+            draw(c);
+        });
+    }
+
+    /** A test from the app's settings: shows a sample and plays the tone. */
+    static void test(Context c) {
+        Item it = new Item();
+        it.key = "test:" + System.currentTimeMillis();
+        it.group = "rem";
+        it.icon = "🔔";
+        it.title = "This is how alerts look";
+        it.text = "It stays until you answer it, with your tone. Tap OK.";
+        it.labels = new String[]{"OK"};
+        it.acts = new PendingIntent[]{null};
+        enqueue(c, it);
     }
 
     /** Android 14 and later only let a tap start the app when the sender says so. */
@@ -2973,17 +3347,11 @@ public class DuePopup {
     }
 
     static void remove(Context c) {
-        try {
-            if (hide != null) H.removeCallbacks(hide);
-            if (cur != null) ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).removeView(cur);
-        } catch (Exception ignored) {}
+        try { if (cur != null) ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).removeView(cur); } catch (Exception ignored) {}
         cur = null;
-        hide = null;
     }
 
-    private static String str(CharSequence s) {
-        return s == null ? "" : s.toString();
-    }
+    private static String str(CharSequence s) { return s == null ? "" : s.toString(); }
 }
 ''')
 
@@ -3168,6 +3536,27 @@ write(os.path.join(RES, "xml/due_panch_widget_info.xml"), '''
     android:description="@string/ds_w_panch" android:widgetCategory="home_screen" />
 ''')
 
+def due_chime(path):
+    """A short three-note chime for the pop-ups (E, G, high C), written as a WAV file."""
+    import wave, struct, math
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    sr, frames = 22050, bytearray()
+    for f, d in [(659.25, 0.15), (783.99, 0.15), (1046.5, 0.55), (0, 0.12), (783.99, 0.12), (1046.5, 0.5)]:
+        n = int(sr * d)
+        for i in range(n):
+            t = i / sr
+            env = 0 if f == 0 else math.exp(-4.0 * t / d) * min(1.0, i / (sr * 0.006))
+            v = env * (0.62 * math.sin(2 * math.pi * f * t) + 0.22 * math.sin(4 * math.pi * f * t) + 0.08 * math.sin(6 * math.pi * f * t))
+            frames += struct.pack("<h", int(max(-1.0, min(1.0, v)) * 24000))
+    w = wave.open(path, "wb")
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(sr)
+    w.writeframes(bytes(frames))
+    w.close()
+
+
+due_chime(os.path.join(RES, "raw/due_chime.wav"))
 write(os.path.join(RES, "drawable/due_cal_today.xml"), '''
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
@@ -3338,6 +3727,7 @@ edit(MAN, '''    <uses-permission android:name="android.permission.INTERNET" />'
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <queries>
