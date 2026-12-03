@@ -1,4 +1,15 @@
-PERSONAL DIARY (version 45, formerly Due & Spend)
+PERSONAL DIARY (version 46, formerly Due & Spend)
+
+NEW IN VERSION 46
+- Bank alert emails, SMS and notifications that end with a safety line such as
+  "never share your OTP" are read as payments again. Before, any message
+  that mentioned an OTP was taken for a one-time code and skipped, so Axis
+  Bank debit emails were missed. Real one-time codes are still skipped.
+- Emails skipped that way are checked again once after the update (the last
+  3 days of Outlook mail on the next check); payments you already saved or
+  reviewed are not asked again.
+- Outlook emails are read as plain text. Check now reads up to 300 recent
+  emails, and the hourly background check looks at the newest ones first.
 
 NEW IN VERSION 45
 - Pop-ups stay on the screen until you answer them, over any app: payments

@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,subprocess,sys,time,base64
 sys.path.insert(0,'test')
 from seed import legacy
@@ -25,7 +26,7 @@ SEED="if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    c=b.new_context(viewport={'width':360,'height':740},device_scale_factor=2); c.route('**/*',route); c.add_init_script(SEED)
+    c=b.new_context(viewport={'width':360,'height':740},device_scale_factor=2); c.route('**/*',route); c.add_init_script(MSUMJS+SEED)
     pg=c.new_page(); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e)))); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type=='error' and 'Failed to load' not in m.text else None)
     pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); E=pg.evaluate
     ok('new name shown','Personal Diary' in pg.inner_text('#app') and pg.title()=='Personal Diary')
@@ -80,7 +81,7 @@ try:
     APP='''window.__n={open:null,http:0};window.Capacitor={isNativePlatform:()=>true,addListener(){},nativePromise:async(p,m,o)=>{const N=window.__n;
       if(p=="CapacitorHttp"){N.http++;const D=%s;for(const k in D)if(o.url.includes("/currencies/"+k+".min.json"))return {status:200,data:D[k]};return {status:404,data:null}}
       if(m=="openFile"){N.open=o;return {}}if(p=="LocalNotifications")return m=="getPending"?{notifications:[]}:{display:"granted"};return {}}};'''%json.dumps(DATA)
-    c=b.new_context(viewport={'width':360,'height':740}); c.add_init_script(APP+SEED); pg=c.new_page(); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
+    c=b.new_context(viewport={'width':360,'height':740}); c.add_init_script(MSUMJS+APP+SEED); pg=c.new_page(); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
     pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); pg.wait_for_function('S.mk&&S.mk.g',timeout=10000); ok('phone app gets prices natively',pg.evaluate('window.__n.http')>=3)
     pg.evaluate('fput("f1",new Blob(["%PDF-1.4 test"],{type:"application/pdf"})).then(()=>{S.dates[0].att=[{id:"f1",name:"policy bond.pdf",size:13,type:"application/pdf"}];viewAtt("f1")})'); pg.wait_for_function('!!window.__n.open',timeout=5000)
     o=pg.evaluate('window.__n.open'); ok('PDF handed to a viewer app',o['mime']=='application/pdf' and base64.b64decode(o['data'])==b'%PDF-1.4 test' and o['name']=='policy bond.pdf')

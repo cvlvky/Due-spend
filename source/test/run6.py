@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,subprocess,sys,time
 sys.path.insert(0,'test')
 from seed import legacy
@@ -11,7 +12,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     c=b.new_context(viewport={'width':360,'height':740},device_scale_factor=2,has_touch=True)
-    c.add_init_script("if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
+    c.add_init_script(MSUMJS+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
     pg=c.new_page(); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type in('error','warning') and 'Failed to load resource' not in m.text else None); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
     pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); E=pg.evaluate
     ok('nav has icons and fits',pg.locator('#nav svg').count()==6 and E('[...document.querySelectorAll("#nav button")].every(b=>b.scrollWidth<=b.clientWidth+1)'))

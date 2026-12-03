@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,sys,time,os,datetime
 sys.path.insert(0,'test')
 from h import H
@@ -22,7 +23,7 @@ try:
   # ---------- Gmail reader inbox ----------
   c=h.b.new_context(viewport={'width':360,'height':740})
   c.expose_function('fb_get',lambda i: docs.get(i));c.expose_function('fb_set',lambda i,v: docs.__setitem__(i,v));c.expose_function('fb_del',lambda i: docs.pop(i,None));c.expose_function('fb_commit',fb_commit)
-  c.add_init_script('window.__me="v@x.com";'+FAKE+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
+  c.add_init_script(MSUMJS+'window.__me="v@x.com";'+FAKE+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
   pg=c.new_page();pg.on('pageerror',lambda e: h.errs.append(('pageerror',str(e))));pg.goto('http://localhost:8765/due-and-spend.html');pg.wait_for_selector('#nav button');E=pg.evaluate
   E('''SY.cfg={apiKey:"AIzaKEY",authDomain:"p.firebaseapp.com",projectId:"p"};SY.space="home";SY.on=true;syv();syncStart()''');pg.wait_for_function('sstat.startsWith("Synced")',timeout=15000)
   now=int(time.time()*1000)

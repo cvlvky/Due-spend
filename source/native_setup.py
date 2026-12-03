@@ -1401,7 +1401,7 @@ public class MailWorker extends Worker {
                     SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
                     f.setTimeZone(TimeZone.getTimeZone("UTC"));
                     String since = f.format(new Date(System.currentTimeMillis() - 2L * 86400000L));
-                    JSONObject list = new JSONObject(http("https://graph.microsoft.com/v1.0/me/messages?$top=15&$select=id,subject,bodyPreview,from&$filter=" + enc("receivedDateTime ge " + since), tok, "GET", null));
+                    JSONObject list = new JSONObject(http("https://graph.microsoft.com/v1.0/me/messages?$top=25&$select=id,subject,bodyPreview,from&$orderby=" + enc("receivedDateTime desc") + "&$filter=" + enc("receivedDateTime ge " + since), tok, "GET", null));
                     JSONArray ms = list.optJSONArray("value");
                     for (int i = 0; ms != null && i < ms.length(); i++) {
                         JSONObject m = ms.getJSONObject(i);
@@ -1420,7 +1420,7 @@ public class MailWorker extends Worker {
         List<String[]> payItems = new ArrayList<>();
         for (String[] x : found) {
             seen.add(x[0]);
-            if (PAY.matcher(x[1]).find() && AMT.matcher(x[1]).find() && !x[1].toLowerCase(Locale.US).contains("otp")) { pay.add(x[1]); payItems.add(x); }
+            if (PAY.matcher(x[1]).find() && AMT.matcher(x[1]).find() && !DuePay.otpMsg(x[1])) { pay.add(x[1]); payItems.add(x); }
         }
         while (seen.size() > 300) seen.remove(0);
         sp.edit().putString("seen", new JSONArray(seen).toString()).apply();
@@ -2140,7 +2140,6 @@ public class DueNotifListener extends NotificationListenerService {
         "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms", "com.truecaller"));
     private static final Pattern WORDS = Pattern.compile(
         "(?i)debited|credited|debit|credit|spent|paid|payment|purchase|received|withdrawn|withdrawal|transaction|txn|charged|refund|deducted|transferred|sent|used|approved|\\u0634\\u0631\\u0627\\u0621|\\u062E\\u0635\\u0645|\\u0625\\u064A\\u062F\\u0627\\u0639|\\u0633\\u062D\\u0628");
-    private static final Pattern SKIP = Pattern.compile("(?i)\\botp\\b|one[ -]time password|verification code|passcode");
     private static final Pattern PROMO = Pattern.compile("(?i)get up to|\\boffers?\\b|coupon|% off|\\bwin\\b|limited time|hurry|claim now|scratch card|recharge now|shop now");
 
     @Override
@@ -2180,7 +2179,7 @@ public class DueNotifListener extends NotificationListenerService {
             boolean wallet = DuePay.WALLETS.contains(pkg), payapp = DuePay.PAYAPPS.contains(pkg);
             if (!mail && !money && !bank) return;
             String why;
-            if (SKIP.matcher(all).find()) why = "code";
+            if (DuePay.otpMsg(all)) why = "code";
             else if (payapp && PROMO.matcher(all).find() && !wallet) why = "promo";
             else if (money && (words || bank || wallet)) why = "kept";
             else if (mail && bank) why = "noamt";
@@ -2397,6 +2396,37 @@ import org.json.JSONObject;
 
 /** Asks about each payment the app finds: a notification with Add and Skip. Answers wait here until the app reads them. */
 public class DuePay {
+    /** A one-time-code message, not a payment. Lines that only warn ("never share your OTP") don't count. A line that names
+     *  a code next to the word (123456 is your OTP, OTP: 4821) makes it a code; a mention with no code is a code unless money
+     *  already moved (debited, spent, used for...). Same rule as isOtpMsg in the app. */
+    static final Pattern OTPW = Pattern.compile("(?i)\\botps?\\b|one[- .]?time[- ]?(?:pass(?:word|code)|pin)\\b|verification code|passcode");
+    static final Pattern OTPWARN = Pattern.compile("(?i)\\b(?:never|not|no one|nobody|beware|fraud|fraudsters|scam|caution|disclose|confidential|secret|safe|asks?|asking|requests?)\\b|n't\\b");
+    static final String OTPN = "(?<![\\w.,/:-]|\\d\\s)\\d{4,8}(?![\\d.,/:-]?\\d|\\s\\d)";
+    static final Pattern OTPCODE = Pattern.compile("(?i)\\b(?:otps?|password|passcode|code)\\b[^\\d\\n]{0,25}?" + OTPN + "|" + OTPN
+        + "[^\\d\\n]{0,25}?\\b(?:otps?|one[- .]?time|password|passcode|code)\\b|\\bis\\s*:?\\s*" + OTPN);
+    static final Pattern OTPPHONE = Pattern.compile("(?i)\\b(?:call|dial|sms|contact|helpline|phone|whatsapp|toll[- ]?free|customer care)\\b[^\\d\\n]{0,15}[\\d\\s+()-]{4,}");
+    static final Pattern OTPBARE = Pattern.compile("\\s*\\d{4,8}\\s*");
+    static final Pattern LATER = Pattern.compile("(?i)\\b(?:will|to|would|shall|can|may|might|could)\\s+(?:not\\s+|also\\s+|then\\s+|only\\s+)?(?:be|get)\\s+(?:auto[- ]?)?(?:debited|credited|deducted|transferred|paid|spent|withdrawn|used|charged|approved)\\b");
+    static final Pattern DONE = Pattern.compile("(?i)\\b(?:debited|credited|spent|withdrawn|deducted|transferred|paid|charged|was used|has been used|used (?:for|at)|(?:is|was|has been) approved)\\b|\\b(?:debit|received)\\s+(?:of\\s+)?(?:INR|Rs\\.?|QAR|QR|USD|AED|\\u20B9)");
+    static boolean otpMsg(String s) {
+        if (s == null || !OTPW.matcher(s).find()) return false;
+        /* a line counts when it names a code (next to the word, after "is", or alone on the next line) or isn't a warning;
+           phone numbers after "call", "SMS" and the like are not codes */
+        String[] P = s.split("(?<=[.!?;])\\s+|\\n+");
+        boolean live = false, code = false;
+        for (int i = 0; i < P.length; i++) {
+            if (!OTPW.matcher(P[i]).find()) continue;
+            String y = OTPPHONE.matcher(P[i]).replaceAll(" ");
+            boolean c = OTPCODE.matcher(y).find() || (i + 1 < P.length && OTPBARE.matcher(P[i + 1]).matches());
+            if (OTPWARN.matcher(y).find() && !c) continue;
+            live = true;
+            if (c) code = true;
+        }
+        if (!live) return false;
+        if (code) return true;
+        return !DONE.matcher(LATER.matcher(s).replaceAll(" ")).find();
+    }
+
     static final String PREFS = "due_pay";
     static final String CH = "pd_pay2";
     static final String CH_ALERTS = "pd_alerts";

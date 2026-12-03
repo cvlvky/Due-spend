@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,subprocess,sys,time,io
 sys.path.insert(0,'test')
 from seed import legacy
@@ -11,7 +12,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     c=b.new_context(viewport={'width':360,'height':740},has_touch=True,accept_downloads=True,device_scale_factor=2)
-    c.add_init_script("if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
+    c.add_init_script(MSUMJS+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
     pg=c.new_page(); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type in('error','warning') and 'Failed to load resource' not in m.text else None); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
     pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); E=pg.evaluate
     # documents
@@ -46,7 +47,7 @@ try:
         pg.click(f'#nav button[data-id="{t_}"]'); pg.wait_for_timeout(60); ok('tab '+t_,'couldn’t be shown' not in pg.inner_text('#app') and E('document.documentElement.scrollWidth<=window.innerWidth'))
     c.close()
     # in the phone app, exports go to Downloads through the native side
-    c=b.new_context(viewport={'width':360,'height':740}); c.add_init_script('''window.__n={};window.Capacitor={isNativePlatform:()=>true,addListener(){},nativePromise:async(p,m,o)=>{if(m=="saveDownload"){window.__n[o.name.split(".").pop()]=o;return {}}if(p=="LocalNotifications")return m=="getPending"?{notifications:[]}:{display:"granted"};return {}}};'''+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
+    c=b.new_context(viewport={'width':360,'height':740}); c.add_init_script(MSUMJS+'''window.__n={};window.Capacitor={isNativePlatform:()=>true,addListener(){},nativePromise:async(p,m,o)=>{if(m=="saveDownload"){window.__n[o.name.split(".").pop()]=o;return {}}if(p=="LocalNotifications")return m=="getPending"?{notifications:[]}:{display:"granted"};return {}}};'''+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
     pg=c.new_page(); pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button')
     pg.click('button[data-act="settings"]'); pg.click('#over button[data-act="csv"]'); pg.wait_for_function('!!window.__n.csv'); pg.click('#over .x'); pg.click('#nav button[data-id="rep"]'); pg.click('button[data-act="rSeg"][data-id="tools"]'); pg.click('button[data-act="pdfMonth"]'); pg.wait_for_function('!!window.__n.pdf')
     ok('phone app saves CSV and PDF to Downloads',pg.evaluate('window.__n.csv.mime')=='text/csv' and pg.evaluate('window.__n.pdf.mime')=='application/pdf' and pg.evaluate('window.__n.pdf.text.startsWith("%PDF")'))

@@ -24,7 +24,7 @@ const MSPAYW=/debit|credit|spent|transaction|purchase|card ending|a\/c|account|u
 async function msScan(days){if(MS.busy)return 0;MS.busy=true;try{
   const last=msLS("last"),from=new Date(last?Math.max(Date.parse(last)-36e5,Date.now()-14*864e5):Date.now()-(days||3)*864e5).toISOString().slice(0,19)+"Z";
   const L=(await msGet("/messages?"+new URLSearchParams({"$filter":"receivedDateTime ge "+from,"$orderby":"receivedDateTime desc","$top":"60","$select":"id,subject,from,receivedDateTime,body,bodyPreview"}).toString())).value||[];
-  const items=L.filter(m=>MSPAYW.test((m.subject||"")+" "+(m.bodyPreview||""))).map(m=>({id:"o"+m.id.slice(-40),from:((m.from||{}).emailAddress||{}).name||((m.from||{}).emailAddress||{}).address||"Outlook",subject:m.subject||"",body:String((m.body||{}).content||m.bodyPreview||"").slice(0,3000),time:Date.parse(m.receivedDateTime)||Date.now()}));
+  const items=L.filter(m=>MSPAYW.test((m.subject||"")+" "+(m.bodyPreview||""))).map(m=>({id:"o"+m.id.slice(-40),from:((m.from||{}).emailAddress||{}).name||((m.from||{}).emailAddress||{}).address||"Outlook",subject:m.subject||"",body:mailText(String((m.body||{}).content||m.bodyPreview||"")).slice(0,3000),time:Date.parse(m.receivedDateTime)||Date.now()}));
   const before=(S.cfg.smsq||[]).length;if(items.length)await mailTake({update:async()=>{}},{items});msLS("last",new Date().toISOString());msLS("err",null);return Math.max(0,(S.cfg.smsq||[]).length-before)}
   catch(e){msLS("err",String(e&&e.message||e));throw e}finally{MS.busy=false}}
 async function msAuto(){if(!msOn()||!isApp()||MS.busy)return;const last=msLS("last");if(last&&Date.now()-Date.parse(last)<20*60e3)return;try{await msScan()}catch(e){console.warn("outlook scan",e)}}

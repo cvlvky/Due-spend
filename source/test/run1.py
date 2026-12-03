@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,subprocess,sys,time,os
 sys.path.insert(0,'test')
 from seed import legacy
@@ -22,7 +23,7 @@ try:
     c.close()
     # 2. legacy data
     c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True)
-    c.add_init_script("if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
+    c.add_init_script(MSUMJS+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
     pg=c.new_page(); watch(pg,'legacy'); pg.goto(URL); pg.wait_for_selector('#nav button')
     os.makedirs('shots',exist_ok=True)
     for t in ['home','dates','invest','acc','spend','rep']:

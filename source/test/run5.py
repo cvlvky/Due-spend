@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,subprocess,sys,time
 sys.path.insert(0,'test')
 from seed import legacy
@@ -22,7 +23,7 @@ cloud={}
 def mk(b,seed,uid,mock=True):
     c=b.new_context(viewport={'width':390,'height':844},has_touch=True)
     c.expose_function('cloud_get',lambda p: cloud.get(p)); c.expose_function('cloud_set',lambda p,v: cloud.__setitem__(p,v)); c.expose_function('cloud_del',lambda p: cloud.pop(p,None))
-    c.add_init_script(("window.__uid=%s;"%json.dumps(uid))+(MOCK if mock else '')+(SEED if seed else ''))
+    c.add_init_script(MSUMJS+("window.__uid=%s;"%json.dumps(uid))+(MOCK if mock else '')+(SEED if seed else ''))
     pg=c.new_page(); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type in('error','warning') and 'Failed to load resource' not in m.text else None); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
     return c,pg
 open('/tmp/stmt.csv','w').write('''Account statement,,,,
