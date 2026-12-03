@@ -1,4 +1,13 @@
-PERSONAL DIARY (version 46, formerly Due & Spend)
+PERSONAL DIARY (version 47, formerly Due & Spend)
+
+NEW IN VERSION 47
+- Who is who (Google sync, then What to share): give each person in the
+  shared space a name, and it shows as "added by" on entries, notes and
+  reminders. The list now appears inside the What to share panel; before,
+  it was drawn outside it, so it could not be seen.
+- The names are saved with the shared data, so every phone shows the same
+  names. Names are merged one person at a time, so a name set on one phone
+  is not wiped by another phone's change to a different person.
 
 NEW IN VERSION 46
 - Bank alert emails, SMS and notifications that end with a safety line such as
