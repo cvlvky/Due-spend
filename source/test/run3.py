@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,subprocess,sys,time,os
 sys.path.insert(0,'test')
 from seed import legacy
@@ -32,7 +33,7 @@ def mk(b,seed):
     c.expose_function('cloud_set',lambda p,v: cloud.__setitem__(p,v))
     c.expose_function('cloud_del',lambda p: cloud.pop(p,None))
     c.expose_function('cloud_lock',lock)
-    c.add_init_script(MOCK+(SEED if seed else ''))
+    c.add_init_script(MSUMJS+MOCK+(SEED if seed else ''))
     pg=c.new_page(); watch(pg,'A' if seed else 'B'); pg.goto(URL); pg.wait_for_selector('#nav button'); return c,pg
 try:
   with sync_playwright() as p:
@@ -96,7 +97,7 @@ try:
     man=json.load(open('dist/pwa/manifest.json')); ok('manifest has shortcuts',len(man['shortcuts'])==2)
     c.close()
     # ---------- look at the sheets ----------
-    c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True); c.add_init_script(SEED); pg=c.new_page(); watch(pg,'shots'); pg.goto(URL); pg.wait_for_selector('#nav button')
+    c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True); c.add_init_script(MSUMJS+SEED); pg=c.new_page(); watch(pg,'shots'); pg.goto(URL); pg.wait_for_selector('#nav button')
     pg.click('button[data-act="quick"]'); pg.wait_for_timeout(400); pg.screenshot(path='shots/s-quick.png')
     pg.click('#over .x'); pg.click('#nav button[data-id="dates"]'); pg.click('.row[data-act="editDate"][data-id="d1"]'); pg.wait_for_timeout(300); pg.screenshot(path='shots/s-due.png')
     pg.click('#over .x'); pg.click('#nav button[data-id="home"]'); pg.click('button[data-act="settings"]'); pg.wait_for_timeout(300); pg.screenshot(path='shots/s-settings.png')

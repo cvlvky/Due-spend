@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,subprocess,sys,time,base64
 sys.path.insert(0,'test')
 from seed import legacy
@@ -16,7 +17,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     def mk(init):
-        c=b.new_context(viewport={'width':390,'height':844},has_touch=True,device_scale_factor=2); c.add_init_script(init)
+        c=b.new_context(viewport={'width':390,'height':844},has_touch=True,device_scale_factor=2); c.add_init_script(MSUMJS+init)
         pg=c.new_page(); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type in('error','warning') and 'Failed to load resource' not in m.text else None); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
         pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); return c,pg
     c,pg=mk(SEED); E=pg.evaluate

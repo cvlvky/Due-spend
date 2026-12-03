@@ -342,7 +342,7 @@ nav button[hidden]{display:none!important}.segn{display:grid!important;grid-temp
 "use strict";
 /* ===== core: constants, state, small helpers ===== */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const K="due-and-spend.v1",DEFRATE=26,VER="45";
+const K="due-and-spend.v1",DEFRATE=26,VER="46";
 const COLLS=["acc","tx","dates","inv","loans","goals","bud","rec","docs","subs","sacc","tpl","fam","moi","lend","chq","trips","evts","shop","prices","notes","chal","pdays","gideas"],LOCAL=["cfg","nw","bin","del","mk","mkh"];
 const blank=()=>({acc:[],tx:[],dates:[],inv:[],loans:[],goals:[],bud:[],rec:[],docs:[],subs:[],sacc:[],tpl:[],fam:[],moi:[],lend:[],bin:[],del:[],mk:null,mkh:{},nw:{},cfg:{rate:DEFRATE,view:"INR"}});
 let S=blank(),tab="home",mon="",qs="",sstat="Sync off";
@@ -1550,7 +1550,7 @@ window.__dsBack=()=>{try{if($("#lock").innerHTML)return false;if($("#view").inne
 const SMSRE=/debit|credit|spent|withdrawn|withdrawal|received|purchase|paid|payment|deposited|refund|used|txn|transaction|approved|charged|deducted|transferred|sent|شراء|خصم|سحب|إيداع|ايداع/i;
 async function smsScan(ask){if(!isApp()||!S.cfg.smsAuto)return;
   try{const since=S.cfg.smsAt||Date.now()-3*864e5,r=await NP("DueNative","readSms",{since:String(since),max:S.cfg.smsMax||150}),L=(r&&r.messages)||[];if(!L.length)return;let mx=since;const q=S.cfg.smsq=S.cfg.smsq||[];
-    L.forEach(m=>{mx=Math.max(mx,+m.date||0);if(typeof smsPerson=="function"&&smsPerson(m.address,m.body))return;const why=/\botp\b|one time password|verification code/i.test(m.body||"")?"code":!SMSRE.test(m.body||"")?"nowords":null,p=why?null:parseSms(m.body);smsLog(m,why||(p?"kept":"noamt"),p);if(!p||q.some(x=>x.id==m.id))return;
+    L.forEach(m=>{mx=Math.max(mx,+m.date||0);if(typeof smsPerson=="function"&&smsPerson(m.address,m.body))return;const why=isOtpMsg(m.body||"")?"code":!SMSRE.test(m.body||"")?"nowords":null,p=why?null:parseSms(m.body);smsLog(m,why||(p?"kept":"noamt"),p);if(!p||q.some(x=>x.id==m.id))return;
       if(!p.date||Math.abs(dl(p.date))>3||!pdHasDate(m.body))p.date=iso(new Date(+m.date||Date.now()));q.push({id:m.id,from:m.address||"",body:String(m.body).slice(0,900),p,src:"s",t:+m.date||Date.now()})});
     S.cfg.smsq=q.slice(-40);S.cfg.smsAt=mx;S.cfg.smsLast=Date.now();dedupeQ();save();if(tab=="home")render()}
   catch(e){if(ask)toast("Couldn’t read messages. Allow the SMS permission in phone settings.");if(ask){S.cfg.smsAuto=false;save();render()}}}
@@ -1694,7 +1694,7 @@ function notifHelp(){sheet(`<h2>Read payment alerts</h2><p class="sub">The app c
   <div class="acts"><button class="btn" data-act="notifOpen">Open notification access</button></div><p class="note">Only notifications that arrive after this is on can be read, and only while they are shown. Email alerts need Gmail or Outlook notifications turned on for that inbox.</p>`)}
 async function notifScan(){if(!isApp()||!S.cfg.ntfAuto)return;
   try{const r=await NP("DueNative","readNotifs"),L=(r&&r.items)||[];if(!L.length)return;const q=S.cfg.smsq=S.cfg.smsq||[],seen=new Set(S.cfg.ntfSeen||[]);let add=0;
-    L.forEach(m=>{if(seen.has(m.id))return;seen.add(m.id);if(typeof ntfSkip=="function"&&ntfSkip(m))return;const body=typeof walletNorm=="function"?walletNorm(m):String(m.body||"");if(/\botp\b|one.time password|verification code/i.test(body))return;const p=parseSms(body);if(!p){noAmt(m);return}
+    L.forEach(m=>{if(seen.has(m.id))return;seen.add(m.id);if(typeof ntfSkip=="function"&&ntfSkip(m))return;const body=typeof walletNorm=="function"?walletNorm(m):String(m.body||"");if(isOtpMsg(body))return;const p=parseSms(body);if(!p){noAmt(m);return}
       const at=+m.time||Date.now();if(!p.date||Math.abs(dl(p.date))>3||!pdHasDate(body))p.date=iso(new Date(at));
       if(q.some(x=>String(x.id)==String(m.id)))return;q.push({id:m.id,from:m.app||m.pkg||"",body:body.slice(0,900),p,src:"n",t:at});add++});
     S.cfg.ntfSeen=[...seen].slice(-300);S.cfg.smsq=q.slice(-40);S.cfg.ntfLast=Date.now();dedupeQ();save();if(add&&tab=="home")render()}catch(e){console.warn("alerts",e)}}
@@ -4985,7 +4985,7 @@ let mailUnsub=null;
   mailUnsub=ref.onSnapshot(sn=>{if(!sn.exists||(sn.metadata&&sn.metadata.hasPendingWrites))return;mailTake(ref,sn.data()||{})},()=>{mailUnsub=null})}catch(e){console.warn("mail",e)}}}
 async function mailTake(ref,d){const L=Array.isArray(d.items)?d.items.filter(Boolean):[];if(!L.length)return;const seen=new Set(S.cfg.mailSeen||[]),q=S.cfg.smsq=S.cfg.smsq||[],na=(S.cfg.ntfNo||[]).length;let add=0;
   L.forEach(m=>{if(!m.id||seen.has(m.id))return;seen.add(m.id);const text=normMsg((m.subject?m.subject+". ":"")+(m.body||""));S.cfg.mailN=(S.cfg.mailN||0)+1;S.cfg.mailLast=+m.time||Date.now();
-    if(/\botp\b|one.time password|verification code/i.test(text))return;const p=parseSms(text);
+    if(isOtpMsg((m.subject?m.subject+". ":"")+(m.body||"")))return;const p=parseSms(text);
     if(!p||p.weak){if(/debit|credit|transaction|payment|spent|purchase|txn|transfer/i.test(text))noAmt({id:"m:"+m.id,app:"Email · "+String(m.from||"").replace(/<.*>/,"").trim(),body:text.slice(0,200),time:m.time});return}
     if(!p.date||Math.abs(dl(p.date))>5)p.date=iso(new Date(+m.time||Date.now()));q.push({id:"m:"+m.id,from:"Email · "+String(m.from||"").replace(/<.*>/,"").trim().slice(0,40),body:text.slice(0,1200),p,src:"m",t:+m.time||Date.now()});add++});
   S.cfg.mailSeen=[...seen].slice(-500);S.cfg.smsq=q.slice(-60);dedupeQ();save();if(add||(S.cfg.ntfNo||[]).length!=na)render();if(add)toast(add+(add==1?" payment":" payments")+" from your email to review");
@@ -5977,7 +5977,7 @@ const MSPAYW=/debit|credit|spent|transaction|purchase|card ending|a\/c|account|u
 async function msScan(days){if(MS.busy)return 0;MS.busy=true;try{
   const last=msLS("last"),from=new Date(last?Math.max(Date.parse(last)-36e5,Date.now()-14*864e5):Date.now()-(days||3)*864e5).toISOString().slice(0,19)+"Z";
   const L=(await msGet("/messages?"+new URLSearchParams({"$filter":"receivedDateTime ge "+from,"$orderby":"receivedDateTime desc","$top":"60","$select":"id,subject,from,receivedDateTime,body,bodyPreview"}).toString())).value||[];
-  const items=L.filter(m=>MSPAYW.test((m.subject||"")+" "+(m.bodyPreview||""))).map(m=>({id:"o"+m.id.slice(-40),from:((m.from||{}).emailAddress||{}).name||((m.from||{}).emailAddress||{}).address||"Outlook",subject:m.subject||"",body:String((m.body||{}).content||m.bodyPreview||"").slice(0,3000),time:Date.parse(m.receivedDateTime)||Date.now()}));
+  const items=L.filter(m=>MSPAYW.test((m.subject||"")+" "+(m.bodyPreview||""))).map(m=>({id:"o"+m.id.slice(-40),from:((m.from||{}).emailAddress||{}).name||((m.from||{}).emailAddress||{}).address||"Outlook",subject:m.subject||"",body:mailText(String((m.body||{}).content||m.bodyPreview||"")).slice(0,3000),time:Date.parse(m.receivedDateTime)||Date.now()}));
   const before=(S.cfg.smsq||[]).length;if(items.length)await mailTake({update:async()=>{}},{items});msLS("last",new Date().toISOString());msLS("err",null);return Math.max(0,(S.cfg.smsq||[]).length-before)}
   catch(e){msLS("err",String(e&&e.message||e));throw e}finally{MS.busy=false}}
 async function msAuto(){if(!msOn()||!isApp()||MS.busy)return;const last=msLS("last");if(last&&Date.now()-Date.parse(last)<20*60e3)return;try{await msScan()}catch(e){console.warn("outlook scan",e)}}
@@ -9505,6 +9505,39 @@ Object.assign(ACT,{
   ovlOpen(){NP("DueNative","ovlSettings").catch(()=>{})}
 });
 NEW27.splice(0,NEW27.length,"🔔 Pop-ups stay on the screen until you answer them, with their own tone (pick any tone in Settings → Pop-ups and tone)","🏷️ Pick the category right on the payment pop-up","⏰ Reminders, appointments, dues and subscription renewals pop up and stay too","🧾 Simpler entry form: no Saved tab, no Paid to/from, no Tags","🧠 The category is worked out from the bank message, including money sent to family","👤 See who added each entry; give each person a name in What to share");
+
+/* ===== Version 46: bank emails with a "never share your OTP" line are read again; Outlook emails are read as text ===== */
+
+/* a one-time-code message, not a payment. Lines that only warn ("never share your OTP", "the bank never asks for your OTP")
+   don't count. A line that names a code next to the word (123456 is your OTP, OTP: 4821) makes it a code; a mention with no
+   code is a code unless money already moved (debited, spent, used for...). Same rule as DuePay.otpMsg in the phone app. */
+const OTPW=/\botps?\b|one[- .]?time[- ]?(?:pass(?:word|code)|pin)\b|verification code|passcode/i,
+  OTPWARN=/\b(?:never|not|no one|nobody|beware|fraud|fraudsters|scam|caution|disclose|confidential|secret|safe|asks?|asking|requests?)\b|n't\b/i,
+  OTPN="(?<![\\w.,\\/:-]|\\d\\s)\\d{4,8}(?![\\d.,\\/:-]?\\d|\\s\\d)",
+  OTPCODE=new RegExp("\\b(?:otps?|password|passcode|code)\\b[^\\d\\n]{0,25}?"+OTPN+"|"+OTPN+"[^\\d\\n]{0,25}?\\b(?:otps?|one[- .]?time|password|passcode|code)\\b|\\bis\\s*:?\\s*"+OTPN,"i"),
+  OTPPHONE=/\b(?:call|dial|sms|contact|helpline|phone|whatsapp|toll[- ]?free|customer care)\b[^\d\n]{0,15}[\d\s+()-]{4,}/gi,
+  OTPLATER=/\b(?:will|to|would|shall|can|may|might|could)\s+(?:not\s+|also\s+|then\s+|only\s+)?(?:be|get)\s+(?:auto[- ]?)?(?:debited|credited|deducted|transferred|paid|spent|withdrawn|used|charged|approved)\b/gi,
+  OTPDONE=/\b(?:debited|credited|spent|withdrawn|deducted|transferred|paid|charged|was used|has been used|used (?:for|at)|(?:is|was|has been) approved)\b|\b(?:debit|received)\s+(?:of\s+)?(?:INR|Rs\.?|QAR|QR|USD|AED|₹)/i;
+function isOtpMsg(t){t=String(t||"");if(!OTPW.test(t))return false;
+  /* a line counts when it names a code (next to the word, after "is", or alone on the next line) or isn't a warning;
+     phone numbers after "call", "SMS" and the like are not codes */
+  const P=t.split(/(?<=[.!?;])\s+|\n+/);let live=0,code=0;
+  P.forEach((x,i)=>{if(!OTPW.test(x))return;const y=x.replace(OTPPHONE," "),c=OTPCODE.test(y)||/^\s*\d{4,8}\s*$/.test(P[i+1]||"");
+    if(OTPWARN.test(y)&&!c)return;live++;if(c)code++});
+  if(!live)return false;if(code)return true;return !OTPDONE.test(t.replace(OTPLATER," "))}
+/* an email's HTML as plain text: no styles or scripts, line breaks kept */
+function mailText(h){h=String(h||"");if(!/<[a-z!\/]/i.test(h))return h;
+  h=h.replace(/<(style|script|head)[\s\S]*?<\/\1>/gi," ").replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d|table)>/gi,"\n").replace(/<[^>]+>/g," ");
+  try{const x=document.createElement("textarea");x.innerHTML=h;h=x.value}catch(e){h=h.replace(/&nbsp;/g," ").replace(/&amp;/g,"&")}
+  return h.replace(/[ \t ]+/g," ").replace(/\s*\n\s*/g,"\n").replace(/\n{3,}/g,"\n\n").trim()}
+/* once: emails skipped by the old one-time-code check are read again by the next check (last 3 days) */
+{const _s46=start;start=function(...a){const r=_s46.apply(this,a);try{if(!S.cfg.v46mail){S.cfg.v46mail=1;const al=S.cfg.qAlias||{},keep=new Set([...(S.cfg.payLog||[]),...(S.cfg.smsq||[]),...(S.cfg.ntfNo||[])].map(x=>String(x&&x.id)).concat(Object.keys(al),Object.values(al).map(String)));
+  S.cfg.mailSeen=(S.cfg.mailSeen||[]).filter(id=>keep.has("m:"+id));if(typeof msLS=="function"&&msLS("on")){const l=Date.parse(msLS("last"))||0,b=Date.now()-3*864e5;if(l>b)msLS("last",new Date(b).toISOString())}persist()}}catch(e){console.warn("mail re-read",e)}return r}}
+NEW27.splice(0,NEW27.length,"📧 Bank emails and notifications that end with “never share your OTP” are read as payments again (Axis emails were skipped before); the last 3 days of Outlook email are checked again once","📨 Outlook emails are read as plain text, and the hourly check looks at the newest emails first",...NEW27.slice(0,4));
+/* the Outlook check reads up to 300 emails (5 pages), so a busy inbox doesn't hide older bank emails */
+{const _mg=msGet;msGet=async function(path,...a){const r=await _mg.call(this,path,...a);
+  try{if(/^\/messages\?/.test(String(path))&&/(?:%24|\$)top=60\b/.test(String(path))&&r&&Array.isArray(r.value)){let nx=r["@odata.nextLink"],n=0;
+    while(nx&&n<4&&String(nx).startsWith(MS.graph+"/")){const r2=await _mg.call(this,String(nx).slice(MS.graph.length),...a);r.value=r.value.concat((r2&&r2.value)||[]);nx=r2&&r2["@odata.nextLink"];n++}}}catch(e){console.warn("outlook next page",e)}return r}}
 
 /* ===== start ===== */
 let pq=null,pshare="";try{const U=new URLSearchParams(location.search);pq=U.get("add");pshare=[U.get("title"),U.get("text")].filter(Boolean).join(" ")}catch(e){}

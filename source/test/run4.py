@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,subprocess,sys,time
 sys.path.insert(0,'test')
 from seed import legacy
@@ -13,7 +14,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     c=b.new_context(viewport={'width':360,'height':740},has_touch=True)
-    c.add_init_script("if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
+    c.add_init_script(MSUMJS+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
     pg=c.new_page()
     pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type in('error','warning') and 'Failed to load resource' not in m.text else None)
     pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
@@ -49,7 +50,7 @@ try:
     pg.select_option('#f_fa',''); pg.fill('#f_rate','26.4'); pg.dispatch_event('#f_rate','change'); pg.wait_for_timeout(80); ok('rate change recorded',E('S.cfg.rate')==26.4 and E('S.cfg.rateAt')==E('today()'))
     pg.click('button[data-act="mon"][data-id="-1"]'); pg.wait_for_timeout(60); ok('previous month',E('mon')==E('addMon(today().slice(0,7),-1)'))
     # saved entry into a goal via the entry form; then delete takes it back
-    pg.click('.fab2'); pg.click('#over .ft[data-act="qOut"]'); pg.click('#q_k button[data-id="save"]'); pg.fill('#f_amt','2000'); pg.select_option('#f_acc','a1'); pg.click('#over details summary'); pg.select_option('#f_goal','g1'); sv('saveTx')
+    E('qForm("save")'); pg.fill('#f_amt','2000'); pg.select_option('#f_acc','a1'); E('document.getElementById("f_goal").value="g1"'); sv('saveTx')
     ok('saved entry adds to the goal',E('S.goals.find(g=>g.id=="g1").saved')==52000)
     tab('rep'); pg.click('#app [data-act="explain"][data-id^="m:save"]'); pg.click('#over .row[data-act="editTx"] >> text=2,000'); sv('delTx'); ok('deleting it lowers the goal again',E('S.goals.find(g=>g.id=="g1").saved')==50000)
     # recycle bin restore

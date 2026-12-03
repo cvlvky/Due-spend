@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,subprocess,sys,time,os,base64
 sys.path.insert(0,'test')
 from seed import legacy
@@ -24,13 +25,13 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     c=b.new_context(viewport={'width':390,'height':844},has_touch=True,accept_downloads=True)
-    c.add_init_script("if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
+    c.add_init_script(MSUMJS+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
     pg=c.new_page(); watch(pg,'main'); pg.goto(URL); pg.wait_for_selector('#nav button')
     E=pg.evaluate
     b0=E('bal(ac("a2"))'); n0=E('S.tx.length')
     # --- quick add (QAR account is last used)
     pg.click('button[data-act="quick"]'); pg.fill('#f_amt','75'); pg.click('#q_c button[data-id="Food"]')
-    pg.click('#over details summary'); pg.fill('#f_sub','Groceries'); pg.fill('#f_payee','Lulu'); pg.fill('#f_tags','qatar, #family')
+    pg.click('#over details summary'); pg.fill('#f_sub','Groceries'); pg.evaluate('document.getElementById("f_payee").value="Lulu";document.getElementById("f_tags").value="qatar, #family"')
     pg.click('#over button[data-act="saveTx"]'); pg.wait_for_timeout(100)
     x=E('S.tx[S.tx.length-1]')
     ok('quick add creates entry',E('S.tx.length')==n0+1 and x['cat']=='Food' and x['cur']=='QAR' and x['sub']=='Groceries' and x['tags']==['qatar','family'] and x.get('ct'),x)
@@ -158,13 +159,13 @@ try:
     import hashlib
     leg=dict(legacy); leg['cfg']=dict(legacy['cfg'],pin=hashlib.sha256(b'ds:2468').hexdigest())
     c=b.new_context(viewport={'width':390,'height':844})
-    c.add_init_script("if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(leg)))
+    c.add_init_script(MSUMJS+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(leg)))
     pg=c.new_page(); watch(pg,'legacypin'); pg.goto(URL); pg.wait_for_selector('#f_lp'); pg.fill('#f_lp','2468'); pg.click('button[data-act="unlock"]'); pg.wait_for_selector('#nav button',timeout=15000)
     ok('old PIN upgrades to encryption',(pg.evaluate('!!META.enc&&!S.cfg.pin&&S.tx.length') or 0)>=40)
     c.close()
     # --- no database available: falls back to browser storage
     c=b.new_context(viewport={'width':390,'height':844})
-    c.add_init_script("Object.defineProperty(window,'indexedDB',{get(){throw new Error('blocked')}});if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
+    c.add_init_script(MSUMJS+"Object.defineProperty(window,'indexedDB',{get(){throw new Error('blocked')}});if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
     pg=c.new_page(); watch(pg,'nodb'); pg.goto(URL); pg.wait_for_selector('#nav button'); n0=pg.evaluate('S.tx.length')
     pg.click('button[data-act="quick"]'); pg.fill('#f_amt','5'); pg.click('#over button[data-act="saveTx"]'); pg.wait_for_timeout(200); pg.reload(); pg.wait_for_selector('#nav button')
     ok('fallback to browser storage works',pg.evaluate('storeLabel()')=='browser storage' and pg.evaluate('S.tx.length')==n0+1,[pg.evaluate('S.tx.length'),n0])

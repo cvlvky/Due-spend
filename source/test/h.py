@@ -3,6 +3,8 @@ import json,subprocess,sys,time,os
 sys.path.insert(0,os.path.dirname(__file__))
 from seed import legacy
 from playwright.sync_api import sync_playwright
+# last month's summary pops up on days 1-7 of a month; mark it seen so it doesn't cover the screen in tests
+MSUM="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}"
 NATIVE='''window.__calls=[];window.__http=window.__http||{};window.__n=Object.assign({sms:[],items:[],log:[],clip:"",install:{started:true}},window.__n||{});
 window.Capacitor={isNativePlatform:()=>true,addListener(){},nativePromise:async(p,m,o)=>{const N=window.__n;window.__calls.push([p,m,o||{}]);
  if(p=="LocalNotifications")return m=="getPending"?{notifications:[]}:{display:"granted"};
@@ -23,7 +25,7 @@ class H:
         d=json.loads(json.dumps(legacy if seed is None else seed))
         SEED="if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(d))
         c=s.b.new_context(viewport={'width':width,'height':height},device_scale_factor=2,accept_downloads=True)
-        c.add_init_script('window.__noNews=1;'+pre+(NATIVE if native else '')+SEED)
+        c.add_init_script('window.__noNews=1;'+MSUM+pre+(NATIVE if native else '')+SEED)
         pg=c.new_page();pg.on('pageerror',lambda e: s.errs.append(('pageerror',str(e))))
         pg.on('console',lambda m: s.errs.append((m.type,m.text)) if m.type=='error' and 'Failed to load' not in m.text and 'net::' not in m.text else None)
         pg.goto('http://localhost:8765/'+url);pg.wait_for_selector('#nav button');return c,pg

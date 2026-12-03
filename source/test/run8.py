@@ -1,3 +1,4 @@
+MSUMJS="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))};"  # last month's summary (days 1-7) would cover the screen
 import json,subprocess,sys,time
 sys.path.insert(0,'test')
 from seed import legacy
@@ -36,7 +37,7 @@ FAKE='''window.Capacitor={isNativePlatform:()=>true,addListener(){},nativePromis
 def mk(b,seed):
     c=b.new_context(viewport={'width':390,'height':844},has_touch=True)
     c.expose_function('fb_user',fb_user); c.expose_function('fb_get',lambda i: docs.get(i)); c.expose_function('fb_set',lambda i,v: docs.__setitem__(i,v))
-    c.add_init_script(FAKE+(SEED if seed else ''))
+    c.add_init_script(MSUMJS+FAKE+(SEED if seed else ''))
     pg=c.new_page(); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type in('error','warning') and 'Failed to load resource' not in m.text else None); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
     pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); return c,pg
 def opensync(pg):
