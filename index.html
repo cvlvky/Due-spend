@@ -342,7 +342,7 @@ nav button[hidden]{display:none!important}.segn{display:grid!important;grid-temp
 "use strict";
 /* ===== core: constants, state, small helpers ===== */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const K="due-and-spend.v1",DEFRATE=26,VER="47";
+const K="due-and-spend.v1",DEFRATE=26,VER="48";
 const COLLS=["acc","tx","dates","inv","loans","goals","bud","rec","docs","subs","sacc","tpl","fam","moi","lend","chq","trips","evts","shop","prices","notes","chal","pdays","gideas"],LOCAL=["cfg","nw","bin","del","mk","mkh"];
 const blank=()=>({acc:[],tx:[],dates:[],inv:[],loans:[],goals:[],bud:[],rec:[],docs:[],subs:[],sacc:[],tpl:[],fam:[],moi:[],lend:[],bin:[],del:[],mk:null,mkh:{},nw:{},cfg:{rate:DEFRATE,view:"INR"}});
 let S=blank(),tab="home",mon="",qs="",sstat="Sync off";
@@ -9573,6 +9573,18 @@ Object.assign(ACT,{
     S.cfg.mnames=N;S.cfg.mnamesT=T;save();shareSheet();toast("Names saved for everyone")}
 });
 NEW27.splice(0,NEW27.length,"👤 Who is who: give each person in the shared space a name under Google sync → What to share; both phones show the same names","📝 Names are merged one person at a time, so a change on one phone doesn't wipe the names set on another",...NEW27.slice(0,3));
+
+/* ===== Version 48: the update check runs every time the app opens, and a phone with no build number still hears about a new version ===== */
+/* a release is newer when its build number is higher; when this phone carries no build number, the version number decides */
+function updNewer(L){if(!L)return false;
+  const code=+(L.code)||0,ver=parseFloat(String(L.ver||"").replace(/[^0-9.]/g,""))||0,mine=parseFloat(String(VER).replace(/[^0-9.]/g,""))||0;
+  if(code&&buildNo())return code>buildNo();
+  return ver>mine}
+/* the answer is kept for a minute only, so a release that lands while the app is open is offered at the next open */
+{const _uc=updCheck;updCheck=async function(force){const r=await _uc(force||Date.now()-(S.cfg.updAt||0)>6e4);
+  try{const L=S.cfg.updLatest;if(!r&&updNewer(L)){S.cfg.upd=L;save();if(tab=="home")render();return L}}catch(e){}
+  return r}}
+NEW27.splice(0,NEW27.length,"⬆️ The update check runs each time the app opens, so a new version is offered straight away, not up to half an hour later","📱 A phone built without a build number is now told about an update by its version number",...NEW27.slice(0,3));
 
 /* ===== start ===== */
 let pq=null,pshare="";try{const U=new URLSearchParams(location.search);pq=U.get("add");pshare=[U.get("title"),U.get("text")].filter(Boolean).join(" ")}catch(e){}
