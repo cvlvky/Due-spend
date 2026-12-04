@@ -1,4 +1,11 @@
-PERSONAL DIARY (version 47, formerly Due & Spend)
+PERSONAL DIARY (version 48, formerly Due & Spend)
+
+NEW IN VERSION 48
+- The app now looks for a new version every time it opens. Before, it
+  waited up to half an hour after a check, so a new version that was
+  published meanwhile was not offered when you opened the app.
+- A phone whose app was built without a build number is now offered the
+  update by the version number instead of never being told.
 
 NEW IN VERSION 47
 - Who is who (Google sync, then What to share): give each person in the
