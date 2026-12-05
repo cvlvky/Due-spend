@@ -334,140 +334,6 @@ nav button[hidden]{display:none!important}.segn{display:grid!important;grid-temp
 .tdots .g{background:#8e7cf0}
 /* v45: no Saved tab unless an entry already is one */
 #q_k button[data-id="save"].ghost{display:none}
-
-/* ===== Version 49: design system — calm emerald, soft surfaces, clear numbers ===== */
-:root{
-  --bg:#F7F9F8;--card:#FFFFFF;--ink:#182421;--mute:#77817D;--line:#E7EDEA;
-  --pri:#087F5B;--onpri:#FFFFFF;--mint:#DDF5EA;--pri-soft:#EFF8F4;
-  --inc:#12855F;--exp:#E05C4B;--sav:#0E9F9A;
-  --soon:#B87503;--soonbg:#FDF3DF;--late:#C2412D;--latebg:#FBE7E3;--ok:#EFF6F2;
-  --r-xl:26px;--r-lg:20px;--r-md:14px;--r-sm:10px;
-  --sh-1:0 1px 2px rgba(16,38,30,.04),0 8px 24px rgba(16,38,30,.05);
-  --sh-2:0 14px 34px rgba(8,127,91,.22);
-  color-scheme:light
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0E1512;--card:#16201B;--ink:#E9F1EC;--mute:#9BA9A2;--line:#26332C;
-  --pri:#38C39F;--onpri:#06231C;--mint:#14312A;--pri-soft:#122A23;
-  --inc:#4FD1A5;--exp:#FF8E7A;--sav:#43C9C4;
-  --soon:#F0B94A;--soonbg:#33290F;--late:#FF8E7A;--latebg:#3A1F19;--ok:#16241E;
-  --sh-1:0 1px 2px rgba(0,0,0,.28),0 10px 28px rgba(0,0,0,.32);
-  --sh-2:0 14px 34px rgba(0,0,0,.4);color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0E1512;--card:#16201B;--ink:#E9F1EC;--mute:#9BA9A2;--line:#26332C;
-  --pri:#38C39F;--onpri:#06231C;--mint:#14312A;--pri-soft:#122A23;
-  --inc:#4FD1A5;--exp:#FF8E7A;--sav:#43C9C4;
-  --soon:#F0B94A;--soonbg:#33290F;--late:#FF8E7A;--latebg:#3A1F19;--ok:#16241E;
-  --sh-1:0 1px 2px rgba(0,0,0,.28),0 10px 28px rgba(0,0,0,.32);
-  --sh-2:0 14px 34px rgba(0,0,0,.4);color-scheme:dark}
-
-html,body{background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-body{background-image:none}
-main{max-width:640px;margin:0 auto;padding:20px 18px 124px}
-h1{font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
-h2{font-size:17px;font-weight:700;letter-spacing:-.01em;margin:26px 0 10px}
-h3{font-size:15px;font-weight:700;margin:18px 0 6px}
-.sub{font-size:14px;color:var(--mute);margin:2px 0 14px}
-.big{letter-spacing:-.03em}
-
-/* balance card: the one bold surface */
-.hero{background:linear-gradient(158deg,#0A9670,#087F5B 56%,#066B4D);border-radius:var(--r-xl);padding:22px 22px 20px;box-shadow:var(--sh-2);position:relative;overflow:hidden;isolation:isolate}
-.hero::after{content:"";position:absolute;right:-56px;bottom:-72px;width:210px;height:210px;border-radius:50%;background:rgba(255,255,255,.09);z-index:-1}
-.hero small{opacity:.88;font-size:13px;letter-spacing:.01em}
-.hero .big{font-size:38px;font-weight:800;line-height:1.08;margin:6px 0 4px}
-
-/* cards and lists */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;box-shadow:var(--sh-1)}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;box-shadow:none}
-.stat small{display:block;font-size:11.5px;letter-spacing:.01em;color:var(--mute);margin-bottom:2px}
-.stat b{font-size:17px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.stats{gap:8px}
-.stat{min-width:0}
-.row{background:var(--card);border:1px solid var(--line);border-left:1px solid var(--line)!important;border-radius:var(--r-md);padding:12px 14px;margin-bottom:8px;box-shadow:none;transition:transform .12s ease,background .15s ease}
-.row:active{transform:scale(.992);background:var(--pri-soft)}
-.row small{font-size:12.5px;color:var(--mute);margin-top:2px}
-.row b{font-weight:600}
-.row .ci,.row .qai{width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:var(--pri-soft);display:grid;place-items:center;font-size:18px;line-height:1}
-.row .r b{font-size:15.5px;font-variant-numeric:tabular-nums}
-.chip{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--ok);letter-spacing:.01em}
-.empty{color:var(--mute);text-align:center;padding:30px 14px;border:1px dashed var(--line);border-radius:var(--r-lg);font-size:14px}
-
-/* buttons */
-.btn{border:0;border-radius:var(--r-md);padding:12px 16px;font:inherit;font-weight:700;background:var(--pri);color:var(--onpri);cursor:pointer;box-shadow:0 8px 18px rgba(8,127,91,.18);transition:transform .12s ease,box-shadow .18s ease,background .15s ease}
-.btn:active{transform:translateY(1px) scale(.995);box-shadow:none}
-.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}
-.btn.ghost:active{background:var(--pri-soft)}
-.btn.sm{padding:8px 12px;font-size:13px;border-radius:11px;box-shadow:none}
-.btn.del{background:var(--latebg);color:var(--late);box-shadow:none}
-.acts{gap:8px;margin-top:16px}
-
-/* forms */
-label{font-size:12.5px;font-weight:600;color:var(--mute);margin:12px 0 5px}
-input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;transition:border-color .15s,box-shadow .15s}
-input:focus,select:focus,textarea:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 4px color-mix(in srgb,var(--pri) 14%,transparent)}
-input[type=checkbox]{width:20px;height:20px;accent-color:var(--pri)}
-
-/* navigation */
-nav{background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}
-nav div{max-width:640px;gap:2px;padding:6px 8px}
-nav button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 10px;font-size:11px;font-weight:600;letter-spacing:.01em;border-radius:14px;box-shadow:none}
-nav button.on{color:var(--pri);background:var(--pri-soft);box-shadow:none}
-nav button svg{width:22px;height:22px}
-.fab2{position:fixed;right:20px;bottom:calc(86px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:0;background:linear-gradient(158deg,#0A9670,#087F5B);color:#fff;font-size:28px;font-weight:400;line-height:52px;text-align:center;box-shadow:0 14px 30px rgba(8,127,91,.36);z-index:6}
-.fab2:active{transform:scale(.95)}
-
-/* sheets */
-.back{background:rgba(10,22,17,.44);align-items:flex-end}
-.sheet{border-radius:var(--r-xl) var(--r-xl) 0 0;padding:12px 18px calc(22px + env(safe-area-inset-bottom,0px));box-shadow:0 -14px 44px rgba(0,0,0,.2)}
-.sheet::before{content:"";display:block;width:44px;height:5px;border-radius:99px;background:var(--line);margin:0 auto 14px}
-.toast{background:var(--ink);color:var(--bg);font-weight:600;box-shadow:var(--sh-1)}
-
-/* progress, chips, tables */
-.hbt{height:8px;background:var(--ok);border-radius:99px;margin-top:6px}
-.hbt i{transition:width .45s cubic-bezier(.2,.7,.2,1)}
-.chips button{border-radius:99px;padding:8px 14px;font-size:13.5px;background:var(--card);border:1px solid var(--line);transition:background .15s,color .15s}
-.chips button.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
-.tbl{width:100%;border-collapse:collapse;font-size:14px}
-.tbl th{text-align:left;font-size:12px;letter-spacing:.02em;color:var(--mute);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
-.tbl td{padding:9px 4px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
-.note{font-size:12.5px;line-height:1.45}
-
-/* home greeting */
-.v49greet{display:block;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
-.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:2px 0 16px}
-.top h1{font-size:26px;letter-spacing:-.03em}
-.icons{display:flex;gap:8px;flex:0 0 auto}
-.ib{width:42px;height:42px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:background .15s}
-.ib:active{background:var(--pri-soft)}
-
-/* more sheet */
-.v49more{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:6px 0 4px}
-.v49more button{display:flex;align-items:center;gap:10px;padding:13px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:58px}
-.v49more button:active{background:var(--pri-soft)}
-.v49more span{font-size:20px;line-height:1;width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:11px;background:var(--pri-soft)}
-.v49more b{font-size:14px;font-weight:600;line-height:1.25}
-
-/* motion */
-main>*{animation:v49in .3s cubic-bezier(.2,.7,.2,1) both}
-@keyframes v49in{from{opacity:0;transform:translateY(6px)}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
-
-/* tablets and desktops: a sidebar instead of a stretched phone layout */
-@media (min-width:980px){
-  nav{inset:0 auto 0 0;width:236px;border-top:0;border-right:1px solid var(--line);background:var(--card);backdrop-filter:none;padding:22px 14px;display:block}
-  nav div{flex-direction:column;max-width:none;padding:0;gap:6px}
-  nav button{flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 14px;font-size:14.5px;font-weight:600;border-radius:14px}
-  nav button.on{background:var(--mint);color:var(--pri)}
-  main{margin-left:236px;max-width:1040px;padding:34px 38px 72px}
-  .hero .big{font-size:44px}
-  .fab2{right:38px;bottom:38px}
-  .toast{bottom:38px;left:calc(236px + (100% - 236px)/2)}
-  .back{align-items:center;padding:26px}
-  .sheet{border-radius:var(--r-xl);max-width:700px;max-height:86%;box-shadow:0 26px 70px rgba(0,0,0,.3)}
-  .sheet::before{display:none}
-  .tools{grid-template-columns:repeat(3,1fr)}
-  .v49more{grid-template-columns:repeat(3,1fr)}
-}
 </style></head><body>
 <main id="app"><p class="sub">Opening your data…</p></main>
 <nav><div id="nav"></div></nav>
@@ -476,7 +342,7 @@ main>*{animation:v49in .3s cubic-bezier(.2,.7,.2,1) both}
 "use strict";
 /* ===== core: constants, state, small helpers ===== */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const K="due-and-spend.v1",DEFRATE=26,VER="49";
+const K="due-and-spend.v1",DEFRATE=26,VER="48";
 const COLLS=["acc","tx","dates","inv","loans","goals","bud","rec","docs","subs","sacc","tpl","fam","moi","lend","chq","trips","evts","shop","prices","notes","chal","pdays","gideas"],LOCAL=["cfg","nw","bin","del","mk","mkh"];
 const blank=()=>({acc:[],tx:[],dates:[],inv:[],loans:[],goals:[],bud:[],rec:[],docs:[],subs:[],sacc:[],tpl:[],fam:[],moi:[],lend:[],bin:[],del:[],mk:null,mkh:{},nw:{},cfg:{rate:DEFRATE,view:"INR"}});
 let S=blank(),tab="home",mon="",qs="",sstat="Sync off";
@@ -9719,49 +9585,6 @@ function updNewer(L){if(!L)return false;
   try{const L=S.cfg.updLatest;if(!r&&updNewer(L)){S.cfg.upd=L;save();if(tab=="home")render();return L}}catch(e){}
   return r}}
 NEW27.splice(0,NEW27.length,"⬆️ The update check runs each time the app opens, so a new version is offered straight away, not up to half an hour later","📱 A phone built without a build number is now told about an update by its version number",...NEW27.slice(0,3));
-
-/* ===== Version 49: the new look — greeting on Home, five bottom tabs with a More sheet ===== */
-const V49I={bud:'<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M14 2.3A9.7 9.7 0 0 1 21.7 10H14z"/>',more:'<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>',
-  bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.4 21a1.7 1.7 0 0 0 3.2 0"/>'};
-const v49svg=p=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-{const T49={"Transactions":"பரிவர்த்தனைகள்","Budgets":"பட்ஜெட்","More":"மேலும்","Analytics":"பகுப்பாய்வு","Bills & reminders":"பில்கள் மற்றும் நினைவூட்டல்கள்","Investments":"முதலீடுகள்","Diary":"டைரி","Notes":"குறிப்புகள்","Calendar":"நாட்காட்டி","Reminders":"நினைவூட்டல்கள்","Sync and sharing":"ஒத்திசைவு","Recently deleted":"சமீபத்தில் நீக்கப்பட்டவை"};
-for(const k in T49)if(TA[k]==null)TA[k]=T49[k]}
-
-/* Home, Transactions, Budgets, Accounts, More */
-function v49nav(){const n=$("#nav");if(!n)return;
-  const u=(typeof UI=="function"?UI():(S.cfg.ui=S.cfg.ui||{})),ord=u.nav||[],hid=new Set(u.navHide||[]);
-  const seq=["home","spend","bud","acc","more"];
-  const pos=k=>{const i=ord.indexOf(k);return i<0?50+seq.indexOf(k):i};
-  const it=(k,l,ic,on)=>`<button class="${on?"on":""}"${hid.has(k)&&k!="home"?" hidden":""} style="order:${pos(k)}" data-act="tab" data-id="${k}">${v49svg(ic)}<span>${l}</span></button>`;
-  const h=it("home",taStr("Home"),NAVI.home,tab=="home")
-  +it("spend",taStr("Transactions"),NAVI.spend,tab=="spend"&&!window.__v49bud)
-  +`<button class="${window.__v49bud?"on":""}" style="order:${pos("bud")}" data-act="v49Bud">${v49svg(V49I.bud)}<span>${taStr("Budgets")}</span></button>`
-  +it("acc",taStr("Accounts"),NAVI.acc,tab=="acc")
-  +`<button style="order:${pos("more")}" data-act="v49More">${v49svg(V49I.more)}<span>${taStr("More")}</span></button>`;
-  if(n.__v49!==h){n.innerHTML=h;n.__v49=h}}
-{const _rd=render;render=function(...a){const r=_rd.apply(this,a);try{v49nav()}catch(e){}return r}}
-/* tapping any other tab leaves the Budgets highlight behind */
-{const _t=ACT.tab;ACT.tab=function(...a){window.__v49bud=false;return _t.apply(this,a)}}
-
-const V49MORE=[["v49Go","rep","Analytics","📊"],["v49Go","dates","Bills & reminders","🗓️"],["v49Go","invest","Investments","📈"],["gDiary","","Diary","📔"],
-  ["gNotes","","Notes","📝"],["gCal","","Calendar","📅"],["gRem","","Reminders","🔔"],["tools","","Tools","🧰"],["syncOpen","","Sync and sharing","☁️"],["bin","","Recently deleted","🗑️"]];
-Object.assign(ACT,{
-  v49Bud(){window.__v49bud=true;tab="spend";render();setTimeout(()=>{const e=$("#budgets");if(e)e.scrollIntoView({behavior:"smooth",block:"start"})},80)},
-  v49Go(id){window.__v49bud=false;try{ACT.closeX()}catch(e){}tab=id;render()},
-  v49More(){sheet(`<h2>More</h2><p class="sub">Everything else, one tap away.</p><div class="v49more">${V49MORE.map(([a,i,l,e])=>`<button data-act="${a}"${i?` data-id="${i}"`:""}><span aria-hidden="true">${e}</span><b>${taStr(l)}</b></button>`).join("")}</div><div class="acts"><button class="btn ghost" data-act="uiOpen">Arrange the app</button><button class="btn ghost" data-act="settings">Settings</button></div>`)}
-});
-/* the budgets section gets an anchor, so the Budgets tab can jump to it */
-{const _b=budHtml;budHtml=function(...a){const h=_b.apply(this,a);return typeof h=="string"?h.replace("<h2>Budgets</h2>",'<h2 id="budgets">Budgets</h2>'):h}}
-
-/* greeting above the Home title, and a reminders bell beside the other icons */
-function v49hi(){const h=new Date().getHours(),g=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
-  const em=String((typeof meMail=="function"&&meMail())||""),nm=(S.cfg.mnames||{})[em]||em.split("@")[0]||"";
-  return {g,nm}}
-{const _vh=vHome;vHome=function(...a){const h=_vh.apply(this,a);if(typeof h!=="string")return h;
-  try{const {g,nm}=v49hi();
-    return h.replace(/<div class="top"><div><h1[^>]*>Personal Diary<\/h1>/,'<div class="top"><div><small class="v49greet">'+g+'</small><h1 style="margin:0">'+(nm?esc(nm):"Due &amp; Spend")+'</h1>')
-      .replace('<div class="icons">','<div class="icons"><button class="ib" data-act="gRem" aria-label="Reminders" title="Reminders">'+v49svg(V49I.bell)+'</button>')}catch(e){return h}}}
-NEW27.unshift("🎨 A calmer, more premium look: emerald balance card, soft cards, clearer numbers, roomier spacing","🧭 Five tabs that match how you use the app — Home, Transactions, Budgets, Accounts, More — with a More sheet for everything else");
 
 /* ===== start ===== */
 let pq=null,pshare="";try{const U=new URLSearchParams(location.search);pq=U.get("add");pshare=[U.get("title"),U.get("text")].filter(Boolean).join(" ")}catch(e){}
