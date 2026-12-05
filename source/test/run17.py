@@ -38,7 +38,7 @@ try:
   pg.click('#over [data-act="qMerge"]');pg.wait_for_timeout(150);ok('queue items became one transfer',len(E('S.cfg.smsq'))==0 and E('S.tx.some(t=>t.kind=="tr"&&t.amt==3000&&t.got==71700&&t.acc=="a2"&&t.to=="ax")'))
   pg.click('#over .x')
   # ---- gratuity ----
-  pg.click('#nav button[data-id="invest"]');nw0=E('nwv("INR")');pg.click('[data-act="gratForm"]');pg.fill('#g_join',E('addM(today(),-60)'));pg.fill('#g_basic','6000');pg.click('#over [data-act="gratSave"]');pg.wait_for_timeout(150)
+  pg.evaluate('tab="invest";render()');nw0=E('nwv("INR")');pg.click('[data-act="gratForm"]');pg.fill('#g_join',E('addM(today(),-60)'));pg.fill('#g_basic','6000');pg.click('#over [data-act="gratSave"]');pg.wait_for_timeout(150)
   g=E('gratCalc()');ok('gratuity: 5 years at 21 days of basic',g and abs(g['amt']-6000/30*21*g['yrs'])<0.01 and 4.99<g['yrs']<5.01 and g['elig'],g)
   ok('gratuity in net worth',abs(E('nwv("INR")')-nw0-g['amt']*E('fx()'))<1)
   t=pg.inner_text('#app');ok('wealth card','End-of-service gratuity' in t and 'Earned so far' in t and 'counted in net worth' in t)

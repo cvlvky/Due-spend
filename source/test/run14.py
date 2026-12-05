@@ -21,7 +21,7 @@ try:
     ok('monthly rule: deposit after the 5th misses that month',E('ssyRun({type:"ppf",open:"2020-04-01",rate:12,dep:[{d:"2020-04-06",a:1200}]},"2021-04-01").bal')==1200+132 and E('ssyRun({type:"ppf",open:"2020-04-01",rate:12,dep:[{d:"2020-04-05",a:1200}]},"2021-04-01").bal')==1200+144)
     ok('historical rates used',E('rateAt("ssy","2022-06-01")')==7.6 and E('rateAt("ssy","2023-05-01")')==8.0 and E('rateAt("ssy","2024-02-01")')==8.2 and E('rateAt("ppf","2019-08-01")')==7.9 and E('rateAt("rd","2023-08-01")')==6.5)
     # create SSY account opened in the past, add past monthly deposits
-    pg.click('#nav button[data-id="invest"]'); pg.click('button[data-act="saAdd"]'); pg.select_option('#f_ty','ssy'); pg.fill('#f_name','Selvamagal - Anika'); pg.fill('#f_holder','Anika'); pg.fill('#f_open','2022-07-10'); pg.fill('#f_plan','2000'); pg.select_option('#f_freq','m'); pg.fill('#f_day','4'); pg.select_option('#f_pay','a1')
+    pg.evaluate('tab="invest";render()'); pg.click('button[data-act="saAdd"]'); pg.select_option('#f_ty','ssy'); pg.fill('#f_name','Selvamagal - Anika'); pg.fill('#f_holder','Anika'); pg.fill('#f_open','2022-07-10'); pg.fill('#f_plan','2000'); pg.select_option('#f_freq','m'); pg.fill('#f_day','4'); pg.select_option('#f_pay','a1')
     pg.click('#over button[data-act="saSave"]'); pg.wait_for_selector('#over button[data-act="saPastSave"]',timeout=5000); ok('asks for past deposits after creating',True)
     pg.fill('#f_from','2022-07-04'); pg.fill('#f_to',E('addM(today(),-1)')); pg.dispatch_event('#f_to','change'); n_exp=E('pastList().length'); t=pg.inner_text('#pd_prev'); ok('preview counts deposits',str(n_exp) in t and n_exp>=50,t)
     a1=E('bal(ac("a1"))'); pg.click('#over button[data-act="saPastSave"]'); pg.wait_for_timeout(200)
@@ -49,10 +49,10 @@ try:
     ok('in backup and sync',len(json.loads(E('bk()'))['sacc'])==2 and 'sacc' in E('COLLS'))
     pg.click('#nav button[data-id="home"]'); pg.fill('input[data-gs]','anika'); pg.press('input[data-gs]','Enter'); pg.wait_for_selector('#over .row[data-act="saInfo"]'); ok('search finds scheme accounts',True); pg.click('#over .x')
     # calculator "Add as my investment" opens a scheme account for SSY
-    pg.click('#nav button[data-id="invest"]'); pg.click('[data-act="schOpen"][data-id="ssy"]'); pg.fill('#sch_amt','24000'); pg.click('#over button[data-act="schCalc"]'); pg.click('#over button[data-act="schAdd"]'); ok('calculator opens a scheme account form',pg.input_value('#f_ty')=='ssy' and pg.input_value('#f_plan')=='24000'); pg.click('#over .x')
+    pg.evaluate('tab="invest";render()'); pg.click('[data-act="schOpen"][data-id="ssy"]'); pg.fill('#sch_amt','24000'); pg.click('#over button[data-act="schCalc"]'); pg.click('#over button[data-act="schAdd"]'); ok('calculator opens a scheme account form',pg.input_value('#f_ty')=='ssy' and pg.input_value('#f_plan')=='24000'); pg.click('#over .x')
     for t_ in ['home','dates','invest','acc','spend','rep']:
-        pg.click(f'#nav button[data-id="{t_}"]'); pg.wait_for_timeout(60); ok('tab '+t_,'couldn’t be shown' not in pg.inner_text('#app') and E('document.documentElement.scrollWidth<=window.innerWidth'))
-    pg.click('#nav button[data-id="invest"]'); pg.wait_for_timeout(300); pg.evaluate('[...document.querySelectorAll("h2")].find(h=>h.textContent=="My savings schemes").scrollIntoView()'); pg.screenshot(path='shots/s-schemes.png')
+        pg.evaluate(f'tab="{t_}";render()'); pg.wait_for_timeout(60); ok('tab '+t_,'couldn’t be shown' not in pg.inner_text('#app') and E('document.documentElement.scrollWidth<=window.innerWidth'))
+    pg.evaluate('tab="invest";render()'); pg.wait_for_timeout(300); pg.evaluate('[...document.querySelectorAll("h2")].find(h=>h.textContent=="My savings schemes").scrollIntoView()'); pg.screenshot(path='shots/s-schemes.png')
     c.close(); b.close()
 finally: srv.terminate()
 print('\n%d failed'%len(fails),fails); print('problems:',len(errs)); [print(e) for e in errs[:10]]

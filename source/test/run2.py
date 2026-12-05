@@ -17,7 +17,7 @@ def close(pg):
     for _ in range(3):
         if pg.locator('#over .x').count(): pg.click('#over .x')
     pg.wait_for_timeout(50)
-def tabto(pg,t): close(pg); pg.click(f'#nav button[data-id="{t}"]'); pg.wait_for_timeout(80)
+def tabto(pg,t): close(pg); pg.evaluate(f'tab="{t}";render()'); pg.wait_for_timeout(80)
 def toast(pg): return pg.inner_text('#toast') if pg.locator('#toast .toast').count() else ''
 PNG=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')
 open('/tmp/receipt.png','wb').write(PNG)

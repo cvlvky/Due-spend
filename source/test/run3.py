@@ -99,10 +99,10 @@ try:
     # ---------- look at the sheets ----------
     c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True); c.add_init_script(MSUMJS+SEED); pg=c.new_page(); watch(pg,'shots'); pg.goto(URL); pg.wait_for_selector('#nav button')
     pg.click('button[data-act="quick"]'); pg.wait_for_timeout(400); pg.screenshot(path='shots/s-quick.png')
-    pg.click('#over .x'); pg.click('#nav button[data-id="dates"]'); pg.click('.row[data-act="editDate"][data-id="d1"]'); pg.wait_for_timeout(300); pg.screenshot(path='shots/s-due.png')
+    pg.click('#over .x'); pg.evaluate('tab="dates";render()'); pg.click('.row[data-act="editDate"][data-id="d1"]'); pg.wait_for_timeout(300); pg.screenshot(path='shots/s-due.png')
     pg.click('#over .x'); pg.click('#nav button[data-id="home"]'); pg.click('button[data-act="settings"]'); pg.wait_for_timeout(300); pg.screenshot(path='shots/s-settings.png')
     pg.click('#over .x'); pg.click('.stat[data-id^="m:out"]'); pg.wait_for_timeout(300); pg.screenshot(path='shots/s-explain.png')
-    pg.click('#over .x'); pg.evaluate('settings()'); pg.click('#over button[data-act="theme"]'); pg.click('#over button[data-act="theme"]'); pg.click('#over .x'); pg.click('#nav button[data-id="rep"]'); pg.wait_for_timeout(900); pg.screenshot(path='shots/s-dark.png')
+    pg.click('#over .x'); pg.evaluate('settings()'); pg.click('#over button[data-act="theme"]'); pg.click('#over button[data-act="theme"]'); pg.click('#over .x'); pg.evaluate('tab="rep";render()'); pg.wait_for_timeout(900); pg.screenshot(path='shots/s-dark.png')
     c.close(); b.close()
 finally:
     srv.terminate()

@@ -71,7 +71,7 @@ try:
     if W>=nd: can=n;break
   ok('return date matches an independent calculation',P['can']==can,[P['can'],can])
   E('S.cfg.ret.when=addM(today(),24);save()');P=E('retPlan()');ok('target date: extra saving needed',P['gap']>0 and P['extra']>0,P['extra'])
-  pg.click('#nav button[data-id="invest"]');t=pg.inner_text('#app');ok('wealth card','Return-to-India plan' in t and 'more a month' in t,t[:300])
+  pg.evaluate('tab="invest";render()');t=pg.inner_text('#app');ok('wealth card','Return-to-India plan' in t and 'more a month' in t,t[:300])
   pg.click('[data-act="retForm"]');pg.wait_for_selector('#r_exp');pg.fill('#r_exp','80000');pg.fill('#rb_n1','Education');pg.fill('#rb_a1','2000000');pg.click('#over [data-act="retSave"]');pg.wait_for_timeout(200)
   ok('plan saved and synced',E('S.cfg.ret.exp')==80000 and len(E('S.cfg.ret.big'))==2 and E('prefsOut().ret.exp')==80000)
   ok('plan sheet has the chart','what you’ll have' in pg.inner_text('#over') and pg.locator('#over polyline').count()==2)

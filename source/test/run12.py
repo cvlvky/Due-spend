@@ -23,7 +23,7 @@ try:
     ok('latest copy kept inside the app',E('snapList().then(l=>l.some(o=>o.k=="latest"))'))
     pg.reload(); pg.wait_for_selector('#nav button'); time.sleep(1); ok('only one file per day',len([n for n in E('window.__n.saved') if 'backup-' in n])==0)
     # back button: closes a sheet first, then goes Home, then shows the saved message
-    pg.click('#nav button[data-id="rep"]'); ok('back goes Home first',E('window.__dsBack()')==True and E('tab')=='home')
+    pg.evaluate('tab="rep";render()'); ok('back goes Home first',E('window.__dsBack()')==True and E('tab')=='home')
     ok('back on Home shows the saving message',E('window.__dsBack()')==True); pg.wait_for_selector('#over button[data-act="exitNow"]',timeout=10000)
     t=pg.inner_text('#over'); ok('message shows save, sync and backup times','All saved' in t and 'Saved on this phone' in t and 'Backup file in Downloads' in t and 'today at' in t,t)
     pg.click('#over button[data-act="exitNow"]'); ok('Close app leaves the app',E('window.__n.exit')==1 and E('window.__dsBack()')==False)

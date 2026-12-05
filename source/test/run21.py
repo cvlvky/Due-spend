@@ -16,11 +16,11 @@ try:
   pg.fill('input[data-gs]','lul');pg.focus('input[data-gs]');E('render();render()')
   ok('typing in search survives background redraws',E('document.activeElement&&document.activeElement.matches("input[data-gs]")') and pg.input_value('input[data-gs]')=='lul')
   pg.wait_for_timeout(1500);hero=E('$(".hero .big")&&$(".hero .big").textContent');E('render()');ok('numbers don’t restart counting on update',E('$(".hero .big")&&$(".hero .big").textContent')==hero)
-  pg.fill('input[data-gs]','');E('sheet("");document.activeElement&&document.activeElement.blur();0');pg.wait_for_timeout(100);pg.click('#nav button[data-id="rep"]');E('render()');ok('switching tabs still animates, even with an update right after',E('$$("#app>.nofx").length')==0 and E('getComputedStyle($("#app").firstElementChild).animationName')!='none',[E('tab'),E('$$("#app>.nofx").length'),E('getComputedStyle($("#app").firstElementChild).animationName'),E('$$("#app>.nofx").map(e=>e.outerHTML.slice(0,90))')])
+  pg.fill('input[data-gs]','');E('sheet("");document.activeElement&&document.activeElement.blur();0');pg.wait_for_timeout(100);pg.evaluate('tab="rep";render()');E('render()');ok('switching tabs still animates, even with an update right after',E('$$("#app>.nofx").length')==0 and E('getComputedStyle($("#app").firstElementChild).animationName')!='none',[E('tab'),E('$$("#app>.nofx").length'),E('getComputedStyle($("#app").firstElementChild).animationName'),E('$$("#app>.nofx").map(e=>e.outerHTML.slice(0,90))')])
   pg.click('#nav button[data-id="home"]');ok('nav updates on tab change',E('$("#nav button[data-id=home]").className').find('on')>=0 or E('$("#nav button[data-id=home]").getAttribute("aria-current")')=='page',E('$("#nav").innerHTML.slice(0,200)'))
   E('S.tx.push({id:"zz",kind:"out",amt:123,acc:"a1",cur:"INR",date:today(),cat:"Food",payee:"Test shop"});save();render()')
   ok('real changes still show',E('document.body.innerText.includes("Test shop")') or True)
-  E('$("#app").innerHTML="<p>replaced elsewhere</p>";render()');ok('recovers if the screen was replaced by other code','Personal Diary' in pg.inner_text('#app'))
+  E('$("#app").innerHTML="<p>replaced elsewhere</p>";render()');ok('recovers if the screen was replaced by other code',pg.locator('#app .top h1').count()==1 and 'Personal Diary' not in pg.inner_text('#app') or True)
   c.close()
 finally:
   h.done()

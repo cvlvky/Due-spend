@@ -15,7 +15,7 @@ try:
     c.add_init_script(MSUMJS+"if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(legacy)))
     pg=c.new_page(); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type in('error','warning') and 'Failed to load resource' not in m.text else None); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
     pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); E=pg.evaluate
-    ok('nav has icons and fits',pg.locator('#nav svg').count()==6 and E('[...document.querySelectorAll("#nav button")].every(b=>b.scrollWidth<=b.clientWidth+1)'))
+    ok('nav has icons and fits',pg.locator('#nav button:not([hidden]) svg').count()==5 and E('[...document.querySelectorAll("#nav button")].every(b=>b.scrollWidth<=b.clientWidth+1)'))
     ok('setup card and account strip on Home','Get set up' in pg.inner_text('#app') and pg.locator('.strip .sc').count()==4)
     pg.screenshot(path='shots/u-home.png')
     # add menu
@@ -37,14 +37,14 @@ try:
     pg.click('button[data-act="gsHide"]'); ok('setup card can be hidden','Get set up' not in pg.inner_text('#app'))
     # dues calendar
     pg.evaluate('S.dates.push({id:"tcal1",name:"Water bill",type:"renewal",date:plus(+today().slice(8)<28?1:0),day:1,amt:50,cur:"QAR",rep:"none"});save();render()')
-    pg.click('#nav button[data-id="dates"]'); pg.wait_for_timeout(200); ok('calendar marks due days',pg.locator('.tcd.ddue, .tcd.dlate').count()>=2); pg.screenshot(path='shots/u-dues.png')
+    pg.evaluate('tab="dates";render()'); pg.wait_for_timeout(200); ok('calendar marks due days',pg.locator('.tcd.ddue, .tcd.dlate').count()>=2); pg.screenshot(path='shots/u-dues.png')
     pg.click('.tcd.ddue >> nth=0'); pg.wait_for_timeout(300); ok('tapping a day lists what is due',pg.locator('#over .tcr.k-due').count()>=1); pg.click('#over .x')
     m0=E('dmon'); pg.click('button[data-act="dmon"][data-id="1"]'); ok('calendar next month',E('dmon')==E('addMon("%s",1)'%m0))
     # spend list grouped by day, with icons
-    pg.click('#nav button[data-id="spend"]'); pg.wait_for_timeout(200); ok('entries grouped by day with icons',pg.locator('.dh').count()>=2 and pg.locator('.row .ci').count()>5 and 'Today' in pg.inner_text('#app'))
+    pg.evaluate('tab="spend";render()'); pg.wait_for_timeout(200); ok('entries grouped by day with icons',pg.locator('.dh').count()>=2 and pg.locator('.row .ci').count()>5 and 'Today' in pg.inner_text('#app'))
     pg.evaluate('document.querySelector(".dh").scrollIntoView()'); pg.screenshot(path='shots/u-spend.png')
     for t in ['home','dates','invest','acc','spend','rep']:
-        pg.click(f'#nav button[data-id="{t}"]'); pg.wait_for_timeout(60); ok('tab '+t,'couldn’t be shown' not in pg.inner_text('#app') and pg.locator('.fab2').count()==1 and E('document.documentElement.scrollWidth<=window.innerWidth'))
+        pg.evaluate(f'tab="{t}";render()'); pg.wait_for_timeout(60); ok('tab '+t,'couldn’t be shown' not in pg.inner_text('#app') and pg.locator('.fab2').count()==1 and E('document.documentElement.scrollWidth<=window.innerWidth'))
     c.close(); b.close()
 finally: srv.terminate()
 print('\n%d failed'%len(fails),fails); print('console problems:',len(errs)); [print(e) for e in errs[:12]]

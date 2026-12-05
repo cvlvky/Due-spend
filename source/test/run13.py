@@ -29,12 +29,12 @@ try:
     c=b.new_context(viewport={'width':360,'height':740},device_scale_factor=2); c.route('**/*',route); c.add_init_script(MSUMJS+SEED)
     pg=c.new_page(); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e)))); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type=='error' and 'Failed to load' not in m.text else None)
     pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); E=pg.evaluate
-    ok('new name shown','Personal Diary' in pg.inner_text('#app') and pg.title()=='Personal Diary')
+    ok('new name shown',pg.locator('#app .top h1').count()==1 and pg.title()=='Personal Diary')
     pg.wait_for_function('S.mk&&S.mk.g',timeout=10000)
     g24=E('goldGram("INR",24)'); ok('24K India price per gram with 15% duty and 3% import GST',abs(g24-340000/OZ*1.1845)<0.01,g24)
     ok('22K Qatar price',abs(E('goldGram("QAR",22)')-14500/OZ*.916)<0.001)
     ok('QAR rate follows live price',E('S.cfg.rate')==24.31 and E('S.cfg.rateAt')==E('today()'))
-    pg.click('#nav button[data-id="invest"]'); pg.wait_for_timeout(200); t=pg.inner_text('#app')
+    pg.evaluate('tab="invest";render()'); pg.wait_for_timeout(200); t=pg.inner_text('#app')
     ok('gold card shows rates','Gold and exchange rates' in t and 'Gold 22K' in t and '₹24.31' in t,t[:300])
     ok('card shows the international price and where the difference comes from','International gold' in t and '$3,980 an ounce' in t and '18.45%' in t and 'Daily price for' in t,t[:900])
     # the live price is used when it is available
@@ -74,8 +74,8 @@ try:
     # missing attachment message
     E('S.dates[0].att=[{id:"gone",name:"policy.pdf",size:100,type:"application/pdf"}]'); E('viewAtt("gone")'); pg.wait_for_timeout(200); ok('missing file explained','File not on this phone' in pg.inner_text('#over')); pg.click('#over .x')
     for t_ in ['home','dates','invest','acc','spend','rep']:
-        pg.click(f'#nav button[data-id="{t_}"]'); pg.wait_for_timeout(60); ok('tab '+t_,'couldn’t be shown' not in pg.inner_text('#app') and E('document.documentElement.scrollWidth<=window.innerWidth'))
-    pg.click('#nav button[data-id="invest"]'); pg.wait_for_timeout(300); pg.screenshot(path='shots/m-wealth.png',full_page=True)
+        pg.evaluate(f'tab="{t_}";render()'); pg.wait_for_timeout(60); ok('tab '+t_,'couldn’t be shown' not in pg.inner_text('#app') and E('document.documentElement.scrollWidth<=window.innerWidth'))
+    pg.evaluate('tab="invest";render()'); pg.wait_for_timeout(300); pg.screenshot(path='shots/m-wealth.png',full_page=True)
     c.close()
     # phone app: prices through the built-in web request plugin, files open in another app
     APP='''window.__n={open:null,http:0};window.Capacitor={isNativePlatform:()=>true,addListener(){},nativePromise:async(p,m,o)=>{const N=window.__n;

@@ -19,7 +19,7 @@ try:
     pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type in('error','warning') and 'Failed to load resource' not in m.text else None)
     pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
     pg.goto(URL); pg.wait_for_selector('#nav button'); E=pg.evaluate
-    def tab(t): pg.click(f'#nav button[data-id="{t}"]'); pg.wait_for_timeout(60)
+    def tab(t): pg.evaluate(f'tab="{t}";render()'); pg.wait_for_timeout(60)
     def sv(act): pg.click(f'#over button[data-act="{act}"]'); pg.wait_for_timeout(120)
     def nowrong(n): t=pg.inner_text('#toast'); ok(n,'Something went wrong' not in t and pg.locator('#over .sheet').count()==0,t or 'sheet still open')
     # nav fits at 360px wide

@@ -28,9 +28,9 @@ try:
   ks=E('[...document.querySelectorAll("#app .qa button")].map(b=>b.dataset.act+(b.dataset.id?":"+b.dataset.id:""))')
   ok('Home shows the new order without the hidden one',len(ks)==9 and ks[0]==first[8] and first[9] not in ks,ks)
   # ---------- bottom tabs, Dues views, Home cards, tools ----------
-  E('S.cfg.ui.navHide=["rep"];S.cfg.ui.nav=["home","spend","dates","invest","acc","rep"];save();render()');pg.wait_for_timeout(150)
-  ok('a hidden tab is gone and the order follows',E('document.querySelector("#nav [data-id=rep]").hidden') and E('+document.querySelector("#nav [data-id=spend]").style.order')==1)
-  E('tab="rep";render()');ok('a hidden tab opens Home instead',E('tab')=="home")
+  E('S.cfg.ui.navHide=["spend"];S.cfg.ui.nav=["home","acc","spend"];save();render()');pg.wait_for_timeout(150)
+  ok('a hidden tab is gone and the order follows',E('document.querySelector("#nav [data-id=spend]").hidden') and E('+document.querySelector("#nav [data-id=acc]").style.order')==1)
+  E('tab="spend";render()');ok('a hidden tab opens Home instead',E('tab')=="home")
   E('S.cfg.ui.segHide=["subs","docs"];save();tab="dates";ACT.dview("dues")');pg.wait_for_timeout(150)
   ok('hidden Dues views are gone',E('[...document.querySelectorAll("[data-act=dview]")].map(b=>b.dataset.id).join(",")')=="dues,rem,notes")
   E('S.cdowns=[{id:"c1",name:"Test trip",date:plus(10),ico:"🛫"}];S.habits=[{id:"h1",name:"Test walk",ico:"🚶",days:{}}];S.cfg.ui.home=["hbhome","cdhome"];save();tab="home";render()');pg.wait_for_timeout(150)
