@@ -16,7 +16,7 @@ try:
     c=b.new_context(viewport={'width':360,'height':740},has_touch=True,device_scale_factor=2); c.add_init_script(MSUMJS+NATIVE+SEED)
     pg=c.new_page(); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type in('error','warning') and 'Failed to load resource' not in m.text else None); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e))))
     pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); E=pg.evaluate
-    pg.click('#nav button[data-id="dates"]'); ok('Dues has five views (with Notes)',pg.locator('#app button[data-act="dview"]').count()==5)
+    pg.evaluate('tab="dates";render()'); ok('Dues has five views (with Notes)',pg.locator('#app button[data-act="dview"]').count()==5)
     # subscription with auto renew, payment recorded now
     pg.click('button[data-act="dview"][data-id="subs"]'); pg.click('#app button[data-act="addSub"]')
     pg.fill('#f_name','Netflix'); pg.fill('#f_plan','Premium'); pg.fill('#f_price','55'); pg.select_option('#f_cur','QAR'); pg.select_option('#f_cyc','monthly'); pg.fill('#f_start',E('plus(-25)')); pg.select_option('#f_pay','a2'); pg.select_option('#f_rec','1')
@@ -56,9 +56,9 @@ try:
     pg.click('#nav button[data-id="home"]'); pg.fill('input[data-gs]','netflix'); pg.press('input[data-gs]','Enter'); pg.wait_for_selector('#over .row[data-act="editSub"]'); ok('search finds subscriptions',True); pg.click('#over .x')
     bk=json.loads(E('bk()')); ok('subscriptions in backup and sync',len(bk['subs'])==2 and 'subs' in E('COLLS'))
     pg.click('.fab2'); ok('add menu has Subscription and Document',pg.locator('#over .ft[data-act="addSub"]').count()==1 and pg.locator('#over .ft[data-act="addDoc"]').count()==1); pg.click('#over .x')
-    E('dmon=S.docs[0].exp.slice(0,7)'); pg.click('#nav button[data-id="dates"]'); pg.click('button[data-act="dview"][data-id="dues"]'); ok('expiry shows on the calendar',pg.locator('.tcd.ddue, .tcd.dlate').count()>=1)
+    E('dmon=S.docs[0].exp.slice(0,7)'); pg.evaluate('tab="dates";render()'); pg.click('button[data-act="dview"][data-id="dues"]'); ok('expiry shows on the calendar',pg.locator('.tcd.ddue, .tcd.dlate').count()>=1)
     for t_ in ['home','dates','invest','acc','spend','rep']:
-        pg.click(f'#nav button[data-id="{t_}"]'); pg.wait_for_timeout(60); ok('tab '+t_,'couldn’t be shown' not in pg.inner_text('#app') and E('document.documentElement.scrollWidth<=window.innerWidth'))
+        pg.evaluate(f'tab="{t_}";render()'); pg.wait_for_timeout(60); ok('tab '+t_,'couldn’t be shown' not in pg.inner_text('#app') and E('document.documentElement.scrollWidth<=window.innerWidth'))
     c.close(); b.close()
 finally: srv.terminate()
 print('\n%d failed'%len(fails),fails); print('console problems:',len(errs)); [print(e) for e in errs[:12]]

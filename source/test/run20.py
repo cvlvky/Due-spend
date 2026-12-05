@@ -64,7 +64,7 @@ try:
   pg.fill('#f_pdfpw','CUST1234');pg.click('#over [data-act="stPw"]');pg.wait_for_selector('#csvout .card b',timeout=20000);ok('opens with the right password','transactions' in pg.inner_text('#csvout'))
   pg.click('#over .x')
   # ---------- mutual fund CAS ----------
-  pg.click('#nav button[data-id="invest"]');pg.click('[data-act="casOpen"]');pg.fill('#f_caspw','ABCDE1234F');pg.set_input_files('#f_cas','test/fixtures/cas.pdf');pg.wait_for_selector('#casout .card',timeout=20000)
+  pg.evaluate('tab="invest";render()');pg.click('[data-act="casOpen"]');pg.fill('#f_caspw','ABCDE1234F');pg.set_input_files('#f_cas','test/fixtures/cas.pdf');pg.wait_for_selector('#casout .card',timeout=20000)
   F=E('casPend');ok('two funds found',len(F)==2,[f['name'] for f in F])
   m=F[0];ok('fund details',m['name']=='Mirae Asset Large Cap Fund - Regular Plan Growth' and m['isin']=='INF769K01010' and m['folio']=='1234567/89' and abs(m['units']-77.619)<1e-9 and m['nav']==125.5 and m['value']==9741.18 and m['cost']==7800,{k:m[k] for k in ('name','isin','folio','units','nav','value','cost')})
   ok('stamp duty line skipped, redemption negative',[t['amt'] for t in m['tx']]==[5000,5000,-2200])

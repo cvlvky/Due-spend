@@ -33,7 +33,7 @@ try:
   t=pg.inner_text('#app');ok('choose what Home shows','This month' not in t and pg.locator('#app .strip').count()==0 and sorted(E('S.cfg.homeOff'))==['acc','month'])
   E('S.cfg.homeOff=[];save();render()')
   # ---- Wealth sections ----
-  pg.click('#nav button[data-id="invest"]');t=pg.inner_text('#app')
+  pg.evaluate('tab="invest";render()');t=pg.inner_text('#app')
   ok('wealth opens on overview','What it’s made of' in t and 'Net worth' in t and 'Post office schemes' not in t,t[:300])
   for seg,want,not_ in (('inv',['Investments','Import mutual fund statement'],['Savings goals']),('sch',['My savings schemes','Post office schemes'],['Import mutual fund statement']),('goals',['Savings goals','Loans and EMIs'],['Gratuity']),('plans',['Return to India','Gratuity'],['Savings goals'])):
     pg.click('#app .segs [data-id="%s"]'%seg);pg.wait_for_timeout(100);t=pg.inner_text('#app')

@@ -17,7 +17,7 @@ try:
     c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True)
     pg=c.new_page(); watch(pg,'fresh'); pg.goto(URL); pg.wait_for_selector('#nav button')
     for t in ['home','dates','invest','acc','spend','rep']:
-        pg.click(f'#nav button[data-id="{t}"]'); pg.wait_for_timeout(120)
+        pg.evaluate(f'tab="{t}";render()'); pg.wait_for_timeout(120)
         assert 'couldn’t be shown' not in pg.inner_text('#app'), ('fresh',t,pg.inner_text('#app')[:300])
     print('fresh ok; storage:',pg.evaluate('storeLabel()'),'secure',pg.evaluate('isSecureContext'))
     c.close()
@@ -27,7 +27,7 @@ try:
     pg=c.new_page(); watch(pg,'legacy'); pg.goto(URL); pg.wait_for_selector('#nav button')
     os.makedirs('shots',exist_ok=True)
     for t in ['home','dates','invest','acc','spend','rep']:
-        pg.click(f'#nav button[data-id="{t}"]'); pg.wait_for_timeout(900)
+        pg.evaluate(f'tab="{t}";render()'); pg.wait_for_timeout(900)
         txt=pg.inner_text('#app'); assert 'couldn’t be shown' not in txt, ('legacy',t,txt[:400])
         pg.screenshot(path=f'shots/{t}.png',full_page=True)
     info=pg.evaluate('''()=>({bal:S.acc.map(k=>[k.id,bal(k)]),ntx:S.tx.length,tr:S.tx.filter(x=>x.kind=="tr").length,hasTr:"tr" in S,nw:nwv("INR"),store:storeLabel(),rec:S.tx.filter(x=>x.rec).length,

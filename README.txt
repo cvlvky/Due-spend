@@ -1,4 +1,18 @@
-PERSONAL DIARY (version 48, formerly Due & Spend)
+PERSONAL DIARY (version 49, formerly Due & Spend)
+
+NEW IN VERSION 49
+- A calmer, more premium look across the whole app: emerald balance card,
+  soft rounded cards, clearer numbers, roomier spacing, and a matching
+  dark theme.
+- The bottom bar now has five tabs that match how you use the app: Home,
+  Transactions, Budgets, Accounts and More. More holds Analytics, Bills,
+  Investments, Diary, Notes, Calendar, Reminders, Tools, Sync and Recently
+  deleted, plus Arrange and Settings.
+- Home opens with a greeting, today's date, a reminders bell and your
+  initials for settings.
+- On tablets and desktops the bar becomes a sidebar instead of a stretched
+  phone layout. Nothing you had before was removed; all your data and
+  settings are unchanged.
 
 NEW IN VERSION 48
 - The app now looks for a new version every time it opens. Before, it

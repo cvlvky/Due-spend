@@ -63,7 +63,7 @@ try:
     pg.wait_for_function('!!SMART.sample&&SMART.img'); pg.click('button[data-act="quick"]'); pg.set_input_files('#over input[data-receipt]','/tmp/receipt.png') if __import__('os').path.exists('/tmp/receipt.png') else None
     pg.wait_for_function('document.querySelector("#f_amt")&&document.querySelector("#f_amt").value=="84.5"',timeout=8000)
     ok('receipt photo fills the form',pg.input_value('#f_payee')=='Carrefour' and pg.input_value('#f_acc')=='a2' and pg.input_value('#f_cat')=='Groceries' and E('window.__img')==1); pg.click('#over .x')
-    pg.click('#nav button[data-id="rep"]'); pg.fill('#ask_q','How much did I send to India?'); pg.click('button[data-act="ask"]'); pg.wait_for_function('document.querySelector("#ask_out").textContent.includes("7,500")')
+    pg.evaluate('tab="rep";render()'); pg.fill('#ask_q','How much did I send to India?'); pg.click('button[data-act="ask"]'); pg.wait_for_function('document.querySelector("#ask_out").textContent.includes("7,500")')
     q=E('window.__asked[0]'); ok('question sends a data summary',('ACCOUNTS:' in q) and ('QAR-INR TRANSFERS' in q) and ('How much did I send' in q) and len(q)<200000,len(q))
     # ---- planning
     E('ACT.rSeg("tools")'); pg.fill('#wi_inc','10000'); pg.fill('#wi_emi','4000'); pg.click('button[data-act="whatIf"]'); ok('what-if shows result','After 12 months' in pg.inner_text('#wi_out'))
@@ -82,7 +82,7 @@ try:
     # ---- installed app: shared SMS text opens a filled entry; no Claude features shown
     c,pg=mk(b,True,'u1',mock=False); pg.goto('http://localhost:8765/pwa/index.html?text='+__import__('urllib.parse').parse.quote(T[0][0])); pg.wait_for_selector('#over #f_amt')
     ok('shared SMS opens a filled entry',pg.input_value('#f_amt')=='1250' and pg.input_value('#f_k')=='out'); pg.click('#over .x')
-    pg.click('#nav button[data-id="rep"]'); ok('no Claude features outside Claude',pg.locator('#ask_q').count()==0 and pg.evaluate('!SMART.sample'))
+    pg.evaluate('tab="rep";render()'); ok('no Claude features outside Claude',pg.locator('#ask_q').count()==0 and pg.evaluate('!SMART.sample'))
     man=json.load(open('dist/pwa/manifest.json')); ok('manifest has share target',man['share_target']['params']['text']=='text')
     c.close(); b.close()
 finally: srv.terminate()
