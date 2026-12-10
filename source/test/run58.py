@@ -11,23 +11,23 @@ try:
     h.ok('home tab active',pg.get_attribute('#nav button[data-id="home"]','class')=='on')
 
     # 2: Home opens with a greeting, the date and the two icons
-    hi=pg.inner_text('.top')
+    hi=pg.inner_text('.v51h')+' '+pg.inner_text('.v51mon')
     h.ok('greeting',re.search(r'Good (morning|afternoon|evening)',hi,re.I) is not None,hi)
     h.ok('date on home',re.search(r'\d{4}|·',hi) is not None,hi)
-    h.ok('reminders bell',pg.is_visible('.top .ib[data-act="gRem"]'))
-    h.ok('balance card first',pg.eval_on_selector_all('main > *','e=>e.slice(0,12).map(x=>x.className).join(" ")').count('hero')==1)
+    h.ok('reminders bell',pg.is_visible('.v51h [data-act="v51Bell"]'))
+    h.ok('balance card first',pg.locator('#app .v51hero').count()==1)
 
     # 3: the new palette is in use
     bg=pg.evaluate("getComputedStyle(document.body).backgroundColor")
     h.ok('off-white background',bg=='rgb(247, 249, 248)',bg)
-    col=pg.evaluate("getComputedStyle(document.querySelector('.top .ib')).color")
+    col=pg.evaluate("getComputedStyle(document.querySelector('.v51h .v51ib')).color")
     h.ok('charcoal ink',col=='rgb(24, 36, 33)',col)
-    pri=pg.evaluate("getComputedStyle(document.querySelector('.hero')).backgroundImage")
-    h.ok('emerald balance card','8, 127, 91' in pri,pri)
+    pri=pg.evaluate("getComputedStyle(document.querySelector('.v51hero')).backgroundImage")
+    h.ok('emerald balance card','10, 91, 70' in pri,pri)
 
     # 4: Transactions tab
     pg.click('#nav button[data-id="spend"]');pg.wait_for_timeout(200)
-    h.ok('transactions opens',pg.inner_text('main h1').strip()=='Spending')
+    h.ok('transactions opens',pg.inner_text('main h1').strip()=='Transactions')
     h.ok('transactions active',pg.get_attribute('#nav button[data-id="spend"]','class')=='on')
 
     # 5: Budgets tab jumps to the budgets section

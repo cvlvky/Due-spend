@@ -38,13 +38,13 @@ try:
     ok('quick add lowers balance',abs(E('bal(ac("a2"))')-(b0-75))<1e-6)
     # --- edit entry, search
     tabto(pg,'spend'); pg.fill('input[data-q]','lulu'); pg.press('input[data-q]','Enter'); pg.wait_for_timeout(100)
-    ok('search finds payee',pg.locator('#app .row[data-act="editTx"]').count()>=1)
-    pg.click('#app .row[data-act="editTx"] >> nth=0'); pg.fill('#f_amt','80'); pg.click('#over button[data-act="saveTx"]'); pg.wait_for_timeout(100)
+    ok('search finds payee',pg.locator('#app [data-act="editTx"]').count()>=1)
+    pg.click('#app [data-act="editTx"] >> nth=0'); pg.fill('#f_amt','80'); pg.click('#over button[data-act="saveTx"]'); pg.wait_for_timeout(100)
     ok('edit entry updates balance',abs(E('bal(ac("a2"))')-(b0-80))<1e-6)
     pg.fill('input[data-q]',''); pg.press('input[data-q]','Enter')
     # --- delete + undo + bin
     pg.fill('input[data-q]','lulu'); pg.press('input[data-q]','Enter'); pg.wait_for_timeout(80)
-    pg.click('#app .row[data-act="editTx"] >> nth=0'); pg.click('#over button[data-act="delTx"]'); pg.wait_for_timeout(100)
+    pg.click('#app [data-act="editTx"] >> nth=0'); pg.click('#over button[data-act="delTx"]'); pg.wait_for_timeout(100)
     ok('delete moves to bin',E('S.bin.length')==1 and abs(E('bal(ac("a2"))')-b0)<1e-6)
     pg.click('#toast button[data-act="undo"]'); pg.wait_for_timeout(100)
     ok('undo restores entry',E('S.bin.length')==0 and abs(E('bal(ac("a2"))')-(b0-80))<1e-6)

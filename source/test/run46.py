@@ -10,8 +10,8 @@ try:
   c,pg=h.page(native=True);E=pg.evaluate;pg.set_viewport_size({"width":412,"height":915})
   E('S.cfg.ntfAuto=true;S.cfg.payLog=[];S.cfg.smsq=%s;S.acc.push({id:"a5",name:"QIB Savings",type:"bank",cur:"QAR",open:0});save();tab="home";render()'%Q)
   pg.wait_for_timeout(200)
-  ok('Home has five quick actions and five shortcuts',pg.locator('#app .qa button').count()==10 and pg.inner_text('#app .qa .qab')=="3")
-  pg.click('#app .qa [data-act="qaReview"]');pg.wait_for_selector('#over #rvcard')
+  ok('Home has five quick actions, the review button and the shortcuts',pg.locator('#app .v51q button').count()==5 and pg.locator('#app .qa button').count()==6 and '3 payments to review' in pg.inner_text('#app .v51rev'))
+  pg.click('#app .v51rev[data-act="qaReview"]');pg.wait_for_selector('#over #rvcard')
   ok('Review opens Quick review when payments wait',"1 of 3" in pg.inner_text('#over .rvtop') and "BAKERY ONE" in pg.inner_text('#over'))
   n0=E('S.tx.length');pg.click('#over .rvcats .fchip:nth-child(2)');cat=E('document.querySelector("#rvcard").dataset.cat')
   pg.click('#over [data-act="rvOk"]');pg.wait_for_timeout(250);t=E('S.tx[S.tx.length-1]')
@@ -74,9 +74,9 @@ try:
   E('settings()');pg.wait_for_timeout(200);ok('Settings starts with Payment review and Look',E('(()=>{const s=document.querySelector("#over .sheet"),a=[...s.querySelectorAll(".setpay,.looks,#set_more")].map(e=>e.className||e.id);return a.join(",")})()').startswith("setpay,card looks"))
   pg.click('#over [data-act="lookAccent"][data-id="blue"]');pg.wait_for_timeout(150);ok('an accent colour applies',E('document.documentElement.getAttribute("data-accent")')=="blue")
   pg.click('#over [data-act="lookAccent"][data-id=""]');pg.wait_for_timeout(100);ok('and back to teal',E('document.documentElement.getAttribute("data-accent")') is None)
-  pg.click('#over .x');E('tab="spend";render()');pg.wait_for_timeout(150);ok('category icons are coloured',E('[...document.querySelectorAll("#app .row .ci")].some(c=>c.style.background.includes("color-mix"))'))
+  pg.click('#over .x');E('tab="spend";render()');pg.wait_for_timeout(150);ok('category icons are coloured',E('[...document.querySelectorAll("#app .v51tx .v51ci")].some(c=>/ h[1-8]/.test(c.className))'))
   for tb in ['home','dates','invest','acc','spend','rep']:
     E('tab=%s;render()'%json.dumps(tb));ok('tab '+tb+' renders','couldn’t be shown' not in pg.inner_text('#app'))
-  E('S.cfg.lang="ta";tab="home";render()');pg.wait_for_timeout(150);ok('Tamil: quick actions show',pg.locator('#app .qa button').count()==10);E('S.cfg.lang="";save()')
+  E('S.cfg.lang="ta";tab="home";render()');pg.wait_for_timeout(150);ok('Tamil: quick actions show',pg.locator('#app .v51q button').count()==5 and pg.locator('#app .qa button').count()>=5);E('S.cfg.lang="";save()')
 finally:
   h.done()

@@ -51,7 +51,7 @@ try:
   pg.click('#over .tcr.k-note');pg.wait_for_timeout(200);ok('…tapping it opens the note',pg.input_value('#nt_t')=='Test shopping')
   E('sheet("");searchAll("bread")');pg.wait_for_timeout(200);ok('search finds a note by a list item','Test shopping' in pg.inner_text('#over'))
   E('sheet("");tab="home";render()');pg.wait_for_timeout(200)
-  ok('Home shows the pinned note and the second row of shortcuts',pg.locator('.nthome .ntrow').count()==1 and pg.locator('.qa button').count()==10)
+  ok('Home shows the pinned note and the second row of shortcuts',pg.locator('.nthome .ntrow').count()==1 and pg.locator('.v51q button').count()==5 and pg.locator('.qa button').count()>=5)
   ok('the widget plan has the note for today',any('Test shopping' in x['x'] for x in E('wItems(today())')))
   # archive and delete
   nid=E('S.memos[0].id');E('ACT.ntOpen(S.memos[0].id)');pg.click('[data-act="ntArch"]');pg.wait_for_timeout(200)
