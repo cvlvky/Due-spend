@@ -1,4 +1,19 @@
-PERSONAL DIARY (version 52, formerly Due & Spend)
+PERSONAL DIARY (version 53, formerly Due & Spend)
+
+NEW IN VERSION 53 - family messages
+- Ask someone in the family to update a payment, clarify an entry, or pay a
+  bill. Open an entry and tap "Ask the family about this", open a due and
+  tap "Remind the family", tap "Not sure? Ask the family" on the review
+  card, or use More > Family messages > New message.
+- Choose who (one person or everyone), what it's about, and write a line.
+  The entry is attached, so they can open it straight from the message.
+- On their phone it pops up at once while Personal Diary is open; when the
+  app is closed, the phone checks every 15 minutes and shows it as a
+  pop-up alert. They can mark it Done, send a reply, or leave it for later.
+- Home shows waiting messages, and the bell opens them first. Replies and
+  "done" come back to the sender.
+- Works through your family's own Google sync space; nothing goes anywhere
+  else. Turn "Family messages" on or off under pop-up settings.
 
 NEW IN VERSION 52 - a brand-new look and money tools that look ahead
 - New Home: greeting, quick add, hide amounts and a notifications bell; a
