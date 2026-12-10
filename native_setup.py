@@ -1420,7 +1420,7 @@ public class MailWorker extends Worker {
         List<String[]> payItems = new ArrayList<>();
         for (String[] x : found) {
             seen.add(x[0]);
-            if (PAY.matcher(x[1]).find() && AMT.matcher(x[1]).find() && !DuePay.otpMsg(x[1])) { pay.add(x[1]); payItems.add(x); }
+            if (PAY.matcher(x[1]).find() && AMT.matcher(x[1]).find() && DuePay.notPay(x[1]) == null) { pay.add(x[1]); payItems.add(x); }
         }
         while (seen.size() > 300) seen.remove(0);
         sp.edit().putString("seen", new JSONArray(seen).toString()).apply();
@@ -2181,6 +2181,7 @@ public class DueNotifListener extends NotificationListenerService {
             String why;
             if (DuePay.otpMsg(all)) why = "code";
             else if (payapp && PROMO.matcher(all).find() && !wallet) why = "promo";
+            else if (money && !wallet && DuePay.notPay(all) != null) why = "not:" + DuePay.notPay(all);
             else if (money && (words || bank || wallet)) why = "kept";
             else if (mail && bank) why = "noamt";
             else why = money ? "nowords" : "noamt0";
@@ -2425,6 +2426,34 @@ public class DuePay {
         if (!live) return false;
         if (code) return true;
         return !DONE.matcher(LATER.matcher(s).replaceAll(" ")).find();
+    }
+
+    /** Why a message is not a payment, or null when it is one. Same rule as v51why in the app (keep the two in step). */
+    static final Pattern NP_NOISE = Pattern.compile("(?i)\\b(?:(?:your\\s+)?(?:request|application|complaint|query)\\s+(?:has\\s+been\\s+|is\\s+)?(?:received|registered|accepted)|we\\s+have\\s+received\\s+your\\s+(?:request|application|query)|successfully\\s+(?:registered|activated|linked|updated|logged|verified|subscribed|enrolled)|password\\s+(?:changed|reset)|payment\\s+reminder|if\\s+you\\s+have\\s+(?:already\\s+)?paid|please\\s+ignore\\s+if\\s+(?:already\\s+)?paid)\\b");
+    static final Pattern NP_LATER = Pattern.compile("(?i)\\b(?:will|shall|would|to|can|may|might|could)\\s+(?:not\\s+|also\\s+|then\\s+|only\\s+|soon\\s+)?(?:be|get)\\s+(?:auto[- ]?)?(?:debited|credited|deducted|charged|paid|presented|transferred|spent|withdrawn|used)\\b");
+    static final Pattern NP_DONE = Pattern.compile("(?i)\\b(?:debited|credited|spent|spends|paid|sent|received|withdrawn|withdrawal|wdl|transferred|deposited|deducted|charged|refunded|reversed|was\\s+used|has\\s+been\\s+used|used\\s+(?:for|at)|purchased?\\s+(?:of|at|for|transaction|inr|qar|rs|₹)|txn\\s+(?:of|at|for|inr|qar|rs|amt|amount)|transaction\\s+of|(?:debit|credit)\\s+(?:of|by|for|inr|rs\\.?|qar|qr|₹)|(?:dr|cr)\\.?\\s+(?:to|from|in|on|a/c)|payment\\s+(?:of|to|for|successful|received|made|done|completed)|successful(?:ly)?|(?:is|was|has\\s+been)\\s+approved|thank\\s+you\\s+for\\s+using|using\\s+your\\s+(?:\\w+\\s+)?(?:card|a/c|account)|with\\s+(?:visa|mastercard|master\\s+card|amex|rupay|debit\\s+card|credit\\s+card)\\b)\\b|استخدام|مدين|حوالة|شراء|خصم|سحب|إيداع|ايداع|تحويل|تم\\s+الدفع");
+    static final Pattern NP_FUT = Pattern.compile("(?i)\\b(?:is\\s+due|due\\s+(?:on|by|date)|payment\\s+due|(?:minimum|total)\\s+(?:amount\\s+)?due|bill\\s+(?:is\\s+|has\\s+been\\s+)?generated|statement\\s+(?:is|has\\s+been)\\s+(?:generated|ready)|scheduled\\s+(?:for|on)|upcoming\\s+(?:payment|debit|emi)|auto[- ]?debit\\s+(?:on|scheduled|due)|(?:e-?)?mandate\\s+(?:has\\s+been\\s+|is\\s+)?(?:registered|created|set\\s+up|approved)|standing\\s+instruction|request\\s+to\\s+pay|collect\\s+request|has\\s+requested|requested\\s+(?:money|inr|rs|qar|₹))");
+    static final Pattern NP_FAIL = Pattern.compile("(?i)\\b(?:failed|declined|unsuccessful|could\\s+not\\s+be\\s+(?:processed|completed)|was\\s+not\\s+(?:processed|successful|completed)|rejected|insufficient\\s+(?:funds|balance))\\b");
+    static final Pattern NP_BACK = Pattern.compile("(?i)\\b(?:has|have)\\s+been\\s+(?:refunded|reversed|credited)\\b|\\b(?:was|is)\\s+(?:refunded|reversed)\\b|\\brefund(?:ed)?\\s+(?:of|for)\\b(?:[^.]|\\.\\d){0,60}\\b(?:credited|processed)\\b|\\bcredited\\s+back\\b");
+    static final Pattern NP_PROMO = Pattern.compile("(?i)\\b(?:offers?|cashback\\s+(?:of\\s+)?up\\s?to|up\\s?to\\s+\\d+\\s?%|pre-?approved|you\\s+are\\s+eligible|eligible\\s+for|apply\\s+now|avail\\s+(?:now|a|an|the|this)|limited\\s+(?:period|time)|hurry|congratulations|exclusive|discount|\\d+\\s?%\\s+off|flat\\s+\\d+|coupon|voucher|t&c|tnc|unsubscribe|terms\\s+(?:and|&)\\s+conditions\\s+apply|win\\s+(?:a|up)|lucky\\s+draw|reward\\s+points?\\s+(?:worth|expir)|upgrade\\s+(?:your|now)|instant\\s+loan|personal\\s+loan\\s+of|credit\\s+limit\\s+(?:increase|enhance))\\b");
+    static final Pattern NP_REF = Pattern.compile("(?i)\\b(?:a/c|acct|account|card|ac)\\b(?:[^.]|\\.\\s){0,24}?(?:no\\.?\\s*|ending\\s+(?:with|in)\\s*|ending\\s*)?(?:x+|\\*+)?\\d{3,6}\\b|\\b(?:upi|imps|neft|rtgs|utr|ref(?:erence)?\\s*(?:no|number|#)|txn\\s*id|transaction\\s+id)\\b");
+    static final Pattern NP_INFO = Pattern.compile("(?i)\\b(?:(?:available|avl\\.?|avail\\.?|ledger|closing|current)\\s+bal(?:ance)?|balance\\s+(?:in|of|is|enquiry)|login|logged\\s+in|sign[- ]?in|password|kyc|e-?statement|account\\s+statement|statement\\s+for|card\\s+(?:has\\s+been\\s+|is\\s+)?(?:activated|blocked|dispatched|delivered|unblocked)|cheque\\s+book|service\\s+request|nominee|mobile\\s+number\\s+(?:updated|changed|registered))\\b");
+    static String notPay(String raw) {
+        if (raw == null) return "empty";
+        String s = raw.replaceAll("\\s+", " ").trim();
+        if (s.isEmpty()) return "empty";
+        if (otpMsg(raw)) return "code";
+        String c = NP_NOISE.matcher(s).replaceAll(" ");
+        boolean done = NP_DONE.matcher(NP_LATER.matcher(c).replaceAll(" ")).find();
+        if (NP_FAIL.matcher(c).find() && !NP_BACK.matcher(c).find()) return "failed";
+        if (!done) {
+            if (NP_FUT.matcher(c).find()) return "reminder";
+            if (NP_PROMO.matcher(c).find()) return "promo";
+            if (NP_INFO.matcher(c).find()) return "notice";
+            return "nopay";
+        }
+        if (NP_PROMO.matcher(c).find() && !NP_REF.matcher(c).find()) return "promo";
+        return null;
     }
 
     static final String PREFS = "due_pay";
