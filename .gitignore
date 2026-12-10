@@ -2,3 +2,7 @@ dist/
 __pycache__/
 source/test/fixtures/*.pdf
 source/shots/
+
+# signing keys live in GitHub secrets, never in the repo
+*.keystore
+*.jks
