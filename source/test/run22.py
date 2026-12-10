@@ -9,9 +9,9 @@ try:
   c,pg=h.page();E=pg.evaluate
   E('S.cfg.wSeg="over";S.cfg.lastBk=today();save();tab="home";render()')
   # ---- Home ----
-  ok('header icons: quick add, hide amounts, settings',all(pg.locator('#app .top [data-act="%s"]'%a).count()==1 for a in ('quick','hide','settings')))
+  ok('header icons: quick add, hide amounts, settings',all(pg.locator('#app .v51h [data-act="%s"]'%a).count()==1 for a in ('quick','hide','settings')))
   ok('search stays on Home',pg.locator('#app input[data-gs]').count()==1)
-  t=pg.inner_text('#app .hero');ok('hero: net worth, in accounts, due, safe to spend','Net worth' in t and 'In accounts' in t and 'Due in 30 days' in t and 'Safe to spend' in t,t)
+  t=pg.inner_text('#app .v51hero');ok('hero: net worth, in accounts, due, safe to spend','Net worth' in t and 'Total balance' in t and 'Due in 30 days' in t and 'Safe to spend' in t,t)
   ok('one Needs attention list instead of a stack of cards',pg.locator('#app .todo').count()==1 and pg.locator('#app .todo .trow').count()>=1)
   ok('old clutter gone',all(x not in pg.inner_text('#app') for x in ('Theme: ','Open reports','Up next')))
   E('S.cfg.smsq=[{id:"q",from:"CBQ",body:"x",p:{kind:"out",amt:7,cur:"QAR",acc:"a2",date:today(),payee:"Lulu"}}];render()')
@@ -26,8 +26,8 @@ try:
   pg.click('#app .todo .trow:has-text("Water bill") button[data-act="paid"]');pg.wait_for_timeout(200)
   ok('Paid button marks it paid',E('S.dates.find(d=>d.id=="dz").done')==True or not E('upcoming(today(),plus(7),true).some(u=>u.id=="dz")'))
   pg.click('#over .x') if pg.locator('#over .x').count() else None
-  t=pg.inner_text('#app');ok('this month card with tappable figures','This month' in t and 'so far' in t and pg.locator('#app .mini3 .stat[data-act="explain"]').count()==3)
-  ok('coming up list','Coming up' in t and pg.locator('#app .crow').count()>=1)
+  t=pg.inner_text('#app');ok('this month card with tappable figures','at a glance' in t and pg.locator('#app .v51sum [data-act="explain"]').count()==3)
+  ok('coming up list','Upcoming payments' in t and pg.locator('#app .v51upc').count()>=1)
   ok('shortcuts: family, reports, backup',all(pg.locator('#app .short3 [data-act="%s"]'%a).count()==1 for a in ('famGo','settings')) and pg.locator('#app .short3 [data-id="rep"]').count()==1)
   pg.click('#app [data-act="homeEdit"]');pg.uncheck('#over input[data-home="month"]');pg.uncheck('#over input[data-home="acc"]');pg.click('#over [data-act="homeSave"]');pg.wait_for_timeout(150)
   t=pg.inner_text('#app');ok('choose what Home shows','This month' not in t and pg.locator('#app .strip').count()==0 and sorted(E('S.cfg.homeOff'))==['acc','month'])

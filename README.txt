@@ -1,4 +1,25 @@
-PERSONAL DIARY (version 51, formerly Due & Spend)
+PERSONAL DIARY (version 52, formerly Due & Spend)
+
+NEW IN VERSION 52 - a brand-new look and money tools that look ahead
+- New Home: greeting, quick add, hide amounts and a notifications bell; a
+  month switcher; an emerald balance card with net worth, due in 30 days,
+  safe to spend and your top accounts; Expense, Income, Transfer, Pay bill
+  and Reports buttons; income, expenses and savings against the same days
+  last month; cash-flow, category and savings charts; upcoming payments,
+  budgets and recent entries. Everything the old Home had is still there.
+- New Transactions: the month's spending on top, search, filter chips,
+  account and INR/QAR switch, and entries grouped by day.
+- Accounts are shown as cards (bank, credit card with its limit bar, cash,
+  wallet); budgets as rings with last month beside them; line icons across
+  the app; one font built in, so it looks the same offline.
+- Future balance: a 60-day forecast of your accounts from your dues, EMIs,
+  recurring entries (including salary) and usual day-to-day spending, with
+  the lowest point and a warning before money runs short.
+- Money optimizer: payments due in 3 days, regular charges you may not
+  need, categories running above your usual by this date, idle cash that
+  could go into a scheme, your savings rate, and a what-if slider. It works
+  on your phone from your own entries; nothing is sent anywhere.
+- Desktop and tablets get a sidebar and a two-column dashboard.
 
 NEW IN VERSION 51
 - Payments to review show only real payments. Offers and adverts, bills

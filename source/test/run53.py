@@ -19,6 +19,7 @@ try:
   ok('↑ moves a button up and is kept',E('S.cfg.ui.qa[4]')==first[5],E('S.cfg.ui.qa'))
   pg.locator('[data-dnd=qa] .dndi').nth(9).locator('input[type=checkbox]').uncheck();pg.wait_for_timeout(100)
   ok('unticking hides it',E('S.cfg.ui.qaHide')==[first[9]],E('S.cfg.ui.qaHide'))
+  pg.set_viewport_size({'width':360,'height':1400});pg.wait_for_timeout(100)
   # drag with the finger: move the last visible row to the top
   hdl=pg.locator('[data-dnd=qa] .dndi').nth(8).locator('.dndh');top=pg.locator('[data-dnd=qa] .dndi').nth(0)
   b1=hdl.bounding_box();b2=top.bounding_box()
@@ -26,7 +27,8 @@ try:
   ok('dragging ⋮⋮ moves a button to the top',E('S.cfg.ui.qa[0]')==first[8],E('S.cfg.ui.qa'))
   E('sheet("");tab="home";render()');pg.wait_for_timeout(200)
   ks=E('[...document.querySelectorAll("#app .qa button")].map(b=>b.dataset.act+(b.dataset.id?":"+b.dataset.id:""))')
-  ok('Home shows the new order without the hidden one',len(ks)==9 and ks[0]==first[8] and first[9] not in ks,ks)
+  prim={'qaAdd:out','qaAdd:in','qaTr','qaReview'};want=[k for k in E('S.cfg.ui.qa') if k not in prim and k not in E('S.cfg.ui.qaHide||[]')]
+  ok('Home shows the new order without the hidden one (Expense, Income, Transfer and Review have fixed places)',ks==want and first[9] not in ks,(ks,want))
   # ---------- bottom tabs, Dues views, Home cards, tools ----------
   E('S.cfg.ui.navHide=["spend"];S.cfg.ui.nav=["home","acc","spend"];save();render()');pg.wait_for_timeout(150)
   ok('a hidden tab is gone and the order follows',E('document.querySelector("#nav [data-id=spend]").hidden') and E('+document.querySelector("#nav [data-id=acc]").style.order')==1)

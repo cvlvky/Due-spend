@@ -46,8 +46,8 @@ try:
     tab('spend'); pg.click('button[data-act="addBud"]'); pg.fill('#f_cat','Travel'); pg.fill('#f_lim','500'); pg.select_option('#f_cur','QAR'); sv('saveBud'); nowrong('add budget')
     pg.click('button[data-act="addRec"]'); pg.select_option('#f_k','in'); pg.fill('#f_amt','12000'); pg.select_option('#f_acc','a2'); pg.fill('#f_cat','Salary'); pg.fill('#f_day','1'); sv('saveRec'); nowrong('add recurring')
     ok('forecast uses recurring income',E('forecast(3)[1].planned')>0 and E('forecast(3)[1].est')==0)
-    pg.select_option('#f_fa','a2'); pg.wait_for_timeout(80); ok('account filter',E('document.querySelectorAll("#app .row[data-act=editTx]").length')>0 and E('[...document.querySelectorAll("#app .row[data-act=editTx] > div:not(.r) > small")].every(e=>e.textContent.includes("QNB Salary"))'))
-    pg.select_option('#f_fa',''); pg.fill('#f_rate','26.4'); pg.dispatch_event('#f_rate','change'); pg.wait_for_timeout(80); ok('rate change recorded',E('S.cfg.rate')==26.4 and E('S.cfg.rateAt')==E('today()'))
+    pg.select_option('#f_fa','a2'); pg.wait_for_timeout(80); ok('account filter',E('document.querySelectorAll("#app .v51tx[data-act=editTx]").length')>0 and E('[...document.querySelectorAll("#app .v51tx[data-act=editTx] .v51tn small")].every(e=>e.textContent.includes("QNB Salary"))'))
+    pg.select_option('#f_fa',''); pg.click('.v51more summary'); pg.fill('#f_rate','26.4'); pg.dispatch_event('#f_rate','change'); pg.wait_for_timeout(80); ok('rate change recorded',E('S.cfg.rate')==26.4 and E('S.cfg.rateAt')==E('today()'))
     pg.click('button[data-act="mon"][data-id="-1"]'); pg.wait_for_timeout(60); ok('previous month',E('mon')==E('addMon(today().slice(0,7),-1)'))
     # saved entry into a goal via the entry form; then delete takes it back
     E('qForm("save")'); pg.fill('#f_amt','2000'); pg.select_option('#f_acc','a1'); E('document.getElementById("f_goal").value="g1"'); sv('saveTx')
