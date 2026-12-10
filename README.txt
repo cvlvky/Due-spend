@@ -1,4 +1,10 @@
-PERSONAL DIARY (version 49, formerly Due & Spend)
+PERSONAL DIARY (version 50, formerly Due & Spend)
+
+NEW IN VERSION 50
+- The app is signed with a new private key. The old key, which was visible
+  in the public code, has approved the new one, so this update installs over
+  the app like any other and keeps all your data. After it, the old key can
+  no longer sign an update for Personal Diary on Android 9 and later.
 
 NEW IN VERSION 49
 - A calmer, more premium look across the whole app: emerald balance card,
