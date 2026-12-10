@@ -29,7 +29,7 @@ try:
     c=b.new_context(viewport={'width':360,'height':740},device_scale_factor=2); c.route('**/*',route); c.add_init_script(MSUMJS+SEED)
     pg=c.new_page(); pg.on('pageerror',lambda e: errs.append(('pageerror',str(e)))); pg.on('console',lambda m: errs.append((m.type,m.text)) if m.type=='error' and 'Failed to load' not in m.text else None)
     pg.goto('http://localhost:8765/due-and-spend.html'); pg.wait_for_selector('#nav button'); E=pg.evaluate
-    ok('new name shown',pg.locator('#app .top h1').count()==1 and pg.title()=='Personal Diary')
+    ok('new name shown',pg.locator('#app .v51h').count()==1 and pg.title()=='Personal Diary')
     pg.wait_for_function('S.mk&&S.mk.g',timeout=10000)
     g24=E('goldGram("INR",24)'); ok('24K India price per gram with 15% duty and 3% import GST',abs(g24-340000/OZ*1.1845)<0.01,g24)
     ok('22K Qatar price',abs(E('goldGram("QAR",22)')-14500/OZ*.916)<0.001)

@@ -45,8 +45,8 @@ try:
   # ---------------- verdict, flow chart, return plan ----------------
   c,pg=h.page();E=pg.evaluate
   X=E('verdict(addMon(today().slice(0,7),-1))');ok('verdict for last month',X['label'] in ('Good month','OK month','Tough month') and 0<=X['sc']<=100 and len(X['pts'])>=3,X)
-  t=pg.inner_text('#app');ok('home shows this month so far','so far:' in t and '/100' in t,t[:500])
-  pg.click('[data-act="verdict"] .hbl');pg.wait_for_selector('#over h3');t=pg.inner_text('#over')
+  t=pg.inner_text('#app');ok('home shows this month so far','at a glance' in t and '/100' in t,t[:500])
+  pg.click('.v51score[data-act="verdict"]');pg.wait_for_selector('#over h3');t=pg.inner_text('#over')
   ok('verdict sheet sections','How it went' in t and 'Coming up in 30 days' in t and 'Savings rate' in t,t[:900])
   pg.click('#over [data-act="verdict"] >> nth=0');pg.wait_for_timeout(150);ok('previous month navigation',E('$("#over h2").textContent')==E('mlong(addMon(today().slice(0,7),-1))'))
   pg.click('#over .x')
