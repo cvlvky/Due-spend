@@ -402,3 +402,9 @@ main>*{animation:v49in .3s cubic-bezier(.2,.7,.2,1) both}
   .tools{grid-template-columns:repeat(3,1fr)}
   .v49more{grid-template-columns:repeat(3,1fr)}
 }
+/* v51: not payments, savings choice */
+.v51nrow{margin:10px 0;padding:12px 14px}.v51nw{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soonbg);color:var(--soon)}
+.v51nf{font-weight:650;margin:6px 0 2px}.v51nrow .note{margin:4px 0 8px;word-break:break-word}
+.v51r2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:6px 0}
+#rv_svbox select,#rv_svbox label{display:block;width:100%}.v51tosav{width:100%;margin:12px 0 4px}.v51nlink{text-align:center;margin-top:4px}
+.v51nlink button{border:0;background:none;color:var(--pri);font:700 13.5px/1.4 inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}

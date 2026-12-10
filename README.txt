@@ -1,4 +1,23 @@
-PERSONAL DIARY (version 50, formerly Due & Spend)
+PERSONAL DIARY (version 51, formerly Due & Spend)
+
+NEW IN VERSION 51
+- Payments to review show only real payments. Offers and adverts, bills
+  that are only reminders ("due on", "will be debited"), money requests,
+  one-time codes, failed or declined payments and account notices (balance,
+  login, statement ready) are kept aside under "Not payments". The review
+  list is cleaned once after the update.
+- "Not payments" shows why each message was kept aside. If one was a real
+  payment, tap "add back"; tap "Never from this sender" to block a sender.
+- The phone's own payment pop-ups and the hourly Outlook check use the same
+  rule, so unrelated messages no longer pop up either.
+- A payment or online transfer can go into a savings scheme (SSY, PPF,
+  post office RD), a deposit or investment, or a goal. On the review card,
+  tick "It went into a savings scheme, deposit or goal" and choose which. The
+  app suggests one when the message names a scheme (India Post, SSY, RD...)
+  and remembers your choice for that payee. It is recorded as a deposit, not
+  as spending.
+- An entry already saved as spending or a transfer can be moved later:
+  open it and tap "Move into a savings scheme, deposit or goal".
 
 NEW IN VERSION 50
 - The app is signed with a new private key. The old key, which was visible
