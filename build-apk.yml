@@ -72,9 +72,12 @@ jobs:
           "$BT/apksigner" sign $OLD --next-signer $NEW --lineage "$RUNNER_TEMP/lineage.bin" --rotation-min-sdk-version 28 \
             --out personal-diary.apk build/android/app/build/outputs/apk/debug/app-debug.apk
           rm -f "$KS" "$RUNNER_TEMP/lineage.bin"
-          "$BT/apksigner" verify --print-certs -v personal-diary.apk | tee signer.txt
-          grep -qi "68f3e44762b477acc7514b0121c0836bc037fb21e466a8e256164da95a6e87ce" signer.txt || { echo "the old key is missing"; exit 1; }
+          # older Android (8 and below) checks the old key; Android 9 and later check the new key and its lineage
+          "$BT/apksigner" verify --print-certs --max-sdk-version 27 personal-diary.apk | tee old.txt
+          "$BT/apksigner" verify --print-certs -v --min-sdk-version 28 personal-diary.apk | tee signer.txt
+          grep -qi "68f3e44762b477acc7514b0121c0836bc037fb21e466a8e256164da95a6e87ce" old.txt || { echo "the old key is missing"; exit 1; }
           grep -qi "bbd4ecc108a303919f18879e9930fb4d5241b8877bf47950c60a613154b3d579" signer.txt || { echo "the new key is missing"; exit 1; }
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" signer.txt || { echo "no key rotation (v3) signature"; exit 1; }
       - name: Publish the APK as a release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
