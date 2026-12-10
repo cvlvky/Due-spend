@@ -630,3 +630,12 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 .v51tg>*{overflow:hidden}.v51tg b{display:block;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}
 .v51tg{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}.v51tg small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:480px){.v51tg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* v53: family messages */
+.nupop .nuhd{display:flex;gap:12px;align-items:center}.nupop .nuhd small{color:var(--mute);font-size:12px}.nupop h2{margin:2px 0 0;font-size:20px}
+.nutext{font-size:17px;line-height:1.45;font-weight:600;margin:14px 0;padding:14px 16px;border-radius:18px;background:var(--pri-soft)}
+.nuref{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;margin:8px 0 12px;color:var(--ink)}.nuref span{flex:1;font-size:13.5px;font-weight:600}.nuref svg{color:var(--pri);flex:none}
+.nuchips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.nuchip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 13px/1.2 "PJS",sans-serif;cursor:pointer}
+.nuchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.nurow{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}.nurow b{display:block;font-size:14px}.nurow small{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}.nurow.done{opacity:.6}
+.nuask{width:100%;margin:10px 0 2px;display:flex;align-items:center;justify-content:center;gap:8px}.nuaskq{text-align:center;margin:8px 0 0}
+.nuaskq button{border:0;background:none;color:var(--pri);font:700 13px "PJS",sans-serif;display:inline-flex;align-items:center;gap:6px;cursor:pointer}

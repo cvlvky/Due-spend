@@ -723,6 +723,45 @@ public class DueNativePlugin extends Plugin {
         }).start();
     }
 
+    /** Family messages: the Firebase details to check for them every 15 minutes while the app is closed (off clears them). */
+    @PluginMethod
+    public void nudgeCfg(PluginCall call) {
+        Context c = getContext();
+        boolean on = call.getBoolean("on", false);
+        android.content.SharedPreferences.Editor e = c.getSharedPreferences(DueNudge.PREFS, Context.MODE_PRIVATE).edit();
+        if (on) {
+            e.putBoolean("on", true).putString("key", call.getString("key", "")).putString("project", call.getString("project", ""))
+             .putString("space", call.getString("space", "")).putString("email", call.getString("email", "")).putString("rt", call.getString("rt", ""));
+            /* merge what the app has shown with what this check has shown, so nothing pops up twice */
+            String seen = call.getString("seen", null);
+            if (seen != null) {
+                try {
+                    org.json.JSONObject have = new org.json.JSONObject(c.getSharedPreferences(DueNudge.PREFS, Context.MODE_PRIVATE).getString("seen", "{}")), add = new org.json.JSONObject(seen);
+                    java.util.Iterator<String> it = add.keys();
+                    while (it.hasNext()) { String k = it.next(); if (!have.has(k)) have.put(k, add.optLong(k, System.currentTimeMillis())); }
+                    e.putString("seen", have.toString());
+                } catch (Exception ex) { }
+            }
+        } else {
+            e.clear();
+        }
+        e.apply();
+        try {
+            androidx.work.WorkManager wm = androidx.work.WorkManager.getInstance(c);
+            if (on) {
+                androidx.work.Constraints k = new androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build();
+                androidx.work.PeriodicWorkRequest w = new androidx.work.PeriodicWorkRequest.Builder(NudgeWorker.class, 15, java.util.concurrent.TimeUnit.MINUTES).setConstraints(k).build();
+                wm.enqueueUniquePeriodicWork("pd-nudge", androidx.work.ExistingPeriodicWorkPolicy.KEEP, w);
+            } else {
+                wm.cancelUniqueWork("pd-nudge");
+            }
+        } catch (Exception ex) {
+            call.reject("Couldn't schedule the family message check");
+            return;
+        }
+        call.resolve();
+    }
+
     /** Categories, learned shops and word rules for the pop-up's category chips. */
     @PluginMethod
     public void popCats(PluginCall call) {
@@ -1459,6 +1498,161 @@ public class MailWorker extends Worker {
             NotificationManagerCompat.from(ctx).notify(7701, nb.build());
         } catch (SecurityException ignored) {
         } catch (Exception ignored) {}
+        return Result.success();
+    }
+}
+''')
+
+write(os.path.join(JAVA, "DueNudge.java"), r'''
+package com.personaldiary.app;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Family messages: a reminder or a question one phone sends to another through the family's own Firebase space.
+ *  The app shows them at once while it is open; this checks every 15 minutes when it is closed. */
+public class DueNudge {
+    static final String PREFS = "due_nudge";
+    static final String CH = "pd_alerts";
+    static final long WEEK = 7L * 86400000L;
+
+    static String fs(JSONObject f, String k) { JSONObject v = f == null ? null : f.optJSONObject(k); return v == null ? "" : v.optString("stringValue", ""); }
+    static long fl(JSONObject f, String k) { JSONObject v = f == null ? null : f.optJSONObject(k); if (v == null) return 0; if (v.has("integerValue")) return Long.parseLong(v.optString("integerValue", "0")); return (long) v.optDouble("doubleValue", 0); }
+    static boolean fb(JSONObject f, String k) { JSONObject v = f == null ? null : f.optJSONObject(k); return v != null && v.optBoolean("booleanValue", false); }
+
+    /** The messages in a Firestore document that are for me, not answered, not shown yet and from the last week. */
+    static List<JSONObject> pending(String doc, String me, JSONObject seen, long now) throws Exception {
+        List<JSONObject> out = new ArrayList<>();
+        JSONObject d = new JSONObject(doc), f = d.optJSONObject("fields");
+        JSONObject items = f == null ? null : f.optJSONObject("items");
+        JSONObject av = items == null ? null : items.optJSONObject("arrayValue");
+        JSONArray vals = av == null ? null : av.optJSONArray("values");
+        if (vals == null) return out;
+        me = me == null ? "" : me.trim().toLowerCase();
+        for (int i = 0; i < vals.length(); i++) {
+            JSONObject mv = vals.optJSONObject(i), m = mv == null ? null : mv.optJSONObject("mapValue"), x = m == null ? null : m.optJSONObject("fields");
+            if (x == null) continue;
+            String id = fs(x, "id"), from = fs(x, "from").toLowerCase(), to = fs(x, "to").toLowerCase();
+            if (id.isEmpty() || fb(x, "done") || from.equals(me) || seen.has(id)) continue;
+            if (!(to.equals(me) || to.equals("all"))) continue;
+            long t = fl(x, "t");
+            if (t > 0 && now - t > WEEK) continue;
+            JSONObject o = new JSONObject();
+            o.put("id", id); o.put("name", fs(x, "fromName").isEmpty() ? from : fs(x, "fromName")); o.put("text", fs(x, "text")); o.put("kind", fs(x, "kind")); o.put("t", t);
+            out.add(o);
+        }
+        return out;
+    }
+
+    static String http(String url, String method, String body, String token) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(20000);
+        c.setRequestMethod(method);
+        if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
+        if (body != null) {
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            c.getOutputStream().write(body.getBytes("UTF-8"));
+        }
+        int code = c.getResponseCode();
+        InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        int n;
+        while (in != null && (n = in.read(b)) > 0) out.write(b, 0, n);
+        c.disconnect();
+        if (code >= 400) throw new Exception("HTTP " + code);
+        return out.toString("UTF-8");
+    }
+
+    static String enc(String s) throws Exception { return URLEncoder.encode(s, "UTF-8"); }
+
+    /** Sign in with the saved Firebase refresh token, read the family's messages, and pop up the new ones. */
+    static void check(Context c) throws Exception {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!p.getBoolean("on", false)) return;
+        String key = p.getString("key", ""), proj = p.getString("project", ""), space = p.getString("space", ""), me = p.getString("email", ""), rt = p.getString("rt", "");
+        if (key.isEmpty() || proj.isEmpty() || space.isEmpty() || rt.isEmpty() || me.isEmpty()) return;
+        JSONObject tok = new JSONObject(http("https://securetoken.googleapis.com/v1/token?key=" + enc(key), "POST", "grant_type=refresh_token&refresh_token=" + enc(rt), null));
+        String id = tok.optString("id_token", "");
+        if (tok.has("refresh_token")) p.edit().putString("rt", tok.optString("refresh_token", rt)).apply();
+        if (id.isEmpty()) return;
+        String doc = http("https://firestore.googleapis.com/v1/projects/" + enc(proj) + "/databases/(default)/documents/spaces/" + enc(space + "__nudge"), "GET", null, id);
+        JSONObject seen = new JSONObject(p.getString("seen", "{}"));
+        long now = System.currentTimeMillis();
+        for (JSONObject o : pending(doc, me, seen, now)) {
+            post(c, o.optString("id"), o.optString("name"), o.optString("text"));
+            seen.put(o.optString("id"), now);
+        }
+        /* keep the list of shown messages short */
+        Iterator<String> it = seen.keys();
+        List<String> old = new ArrayList<>();
+        while (it.hasNext()) { String k = it.next(); if (now - seen.optLong(k, 0) > 2 * WEEK) old.add(k); }
+        for (String k : old) seen.remove(k);
+        p.edit().putString("seen", seen.toString()).apply();
+    }
+
+    /** A message on the alerts channel: it pops up on the screen (and as a sticky card when pop-ups are on). */
+    static void post(Context c, String id, String name, String text) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && nm.getNotificationChannel(CH) == null) {
+                NotificationChannel ch = new NotificationChannel(CH, "Dues and alerts", NotificationManager.IMPORTANCE_HIGH);
+                ch.setDescription("Pops up for bills and dues, family messages, expiring documents and budget warnings");
+                nm.createNotificationChannel(ch);
+            }
+        }
+        int nid = 23000 + Math.abs(id.hashCode() % 900);
+        Intent open = new Intent(c, MainActivity.class);
+        open.setAction("com.personaldiary.app.NUDGE_OPEN");
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        open.putExtra("add", "nudge:" + id);
+        PendingIntent po = PendingIntent.getActivity(c, nid, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String title = "Message from " + (name == null || name.isEmpty() ? "family" : name);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
+            .setSmallIcon(c.getApplicationInfo().icon)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(po)
+            .setAutoCancel(true);
+        try { NotificationManagerCompat.from(c).notify(nid, b.build()); } catch (SecurityException e) { }
+    }
+}
+''')
+
+write(os.path.join(JAVA, "NudgeWorker.java"), r'''
+package com.personaldiary.app;
+
+import android.content.Context;
+import androidx.annotation.NonNull;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+
+public class NudgeWorker extends Worker {
+    public NudgeWorker(@NonNull Context c, @NonNull WorkerParameters p) { super(c, p); }
+    @NonNull @Override public Result doWork() {
+        try { DueNudge.check(getApplicationContext()); } catch (Exception e) { }
         return Result.success();
     }
 }
@@ -3031,7 +3225,7 @@ public class DuePopup {
             String t = str(n.extras.getCharSequence(Notification.EXTRA_TITLE)), b = str(n.extras.getCharSequence(Notification.EXTRA_TEXT));
             if (t.isEmpty() && b.isEmpty()) return;
             int id = sbn.getId();
-            String g = id >= 20000 && id < 21000 ? "rem" : id >= 21000 && id < 22000 ? "fest" : id >= 22000 && id < 23000 ? "bd"
+            String g = id >= 23000 && id < 24000 ? "nudge" : id >= 20000 && id < 21000 ? "rem" : id >= 21000 && id < 22000 ? "fest" : id >= 22000 && id < 23000 ? "bd"
                 : id >= 6500 && id < 7000 ? "bd" : id >= 7000 && id < 8000 ? "doc" : id >= 8000 && id < 9000 ? "budget" : "due";
             if (!kindOn(c, g)) return;
             ArrayList<String> L = new ArrayList<>();
