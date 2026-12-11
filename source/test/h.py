@@ -5,6 +5,9 @@ from seed import legacy
 from playwright.sync_api import sync_playwright
 # last month's summary pops up on days 1-7 of a month; mark it seen so it doesn't cover the screen in tests
 MSUM="if(!localStorage.getItem('ds-msum')){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);localStorage.setItem('ds-msum',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}"
+# tests written for a particular date run as if it were that date (the clock keeps ticking from there)
+def CLOCK(at):
+    return "(()=>{if(window.__fakeClock)return;window.__fakeClock=1;const OD=Date,off=new OD(%r).getTime()-OD.now();class FD extends OD{constructor(...a){if(a.length)super(...a);else super(OD.now()+off)}static now(){return OD.now()+off}}FD.UTC=OD.UTC;FD.parse=OD.parse;window.Date=FD})();"%at
 NATIVE='''window.__calls=[];window.__http=window.__http||{};window.__n=Object.assign({sms:[],items:[],log:[],clip:"",install:{started:true}},window.__n||{});
 window.Capacitor={isNativePlatform:()=>true,addListener(){},nativePromise:async(p,m,o)=>{const N=window.__n;window.__calls.push([p,m,o||{}]);
  if(p=="LocalNotifications")return m=="getPending"?{notifications:[]}:{display:"granted"};
@@ -21,7 +24,8 @@ class H:
     def ok(s,n,c,x=''):
         print(('PASS ' if c else 'FAIL ')+n+(' :: '+str(x)[:600] if (x!='' and not c) else ''))
         if not c: s.fails.append(n)
-    def page(s,native=False,seed=None,pre='',url='due-and-spend.html',width=360,height=740):
+    def page(s,native=False,seed=None,pre='',url='due-and-spend.html',width=360,height=740,clock=None):
+        if clock: pre=CLOCK(clock)+pre
         d=json.loads(json.dumps(legacy if seed is None else seed))
         SEED="if(!localStorage.getItem('seeded')){localStorage.setItem('due-and-spend.v1',%s);localStorage.setItem('seeded','1')}"%json.dumps(json.dumps(d))
         c=s.b.new_context(viewport={'width':width,'height':height},device_scale_factor=2,accept_downloads=True)

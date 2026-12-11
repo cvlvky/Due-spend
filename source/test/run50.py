@@ -5,7 +5,7 @@ sys.path.insert(0,'test')
 from h import H
 h=H();ok=h.ok
 try:
-  c,pg=h.page(native=True);E=pg.evaluate
+  c,pg=h.page(native=True,clock='2026-11-29T10:00:00');E=pg.evaluate
   # ---------- the Tamil calendar ----------
   T=lambda d:E('d=>{const t=TC.tamil(d);return TC.MON[t.m][0]+" "+t.d}',d)
   ok('Tamil dates as in the Tamil Nadu calendars',[T("2026-11-29"),T("2026-01-15"),T("2026-01-14"),T("2026-08-27"),T("2026-09-26"),T("2027-04-14")]==["Karthigai 13","Thai 1","Margazhi 30","Avani 10","Purattasi 9","Chithirai 1"],[T("2026-11-29"),T("2026-01-15"),T("2026-01-14"),T("2026-08-27"),T("2026-09-26"),T("2027-04-14")])

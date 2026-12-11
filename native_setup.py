@@ -723,6 +723,14 @@ public class DueNativePlugin extends Plugin {
         }).start();
     }
 
+    /** Money ahead widget: the forecast and family messages, as text the app has already formatted. */
+    @PluginMethod
+    public void setAhead(PluginCall call) {
+        getContext().getSharedPreferences("due_widget", Context.MODE_PRIVATE).edit().putString("ahead", call.getData().toString()).apply();
+        DueAheadWidget.refresh(getContext());
+        call.resolve();
+    }
+
     /** Family messages: the Firebase details to check for them every 15 minutes while the app is closed (off clears them). */
     @PluginMethod
     public void nudgeCfg(PluginCall call) {
@@ -1817,6 +1825,7 @@ public class DueWidget extends AppWidgetProvider {
         DueCalWidget.refresh(c);
         DueNotesWidget.refresh(c);
         DuePanchWidget.refresh(c);
+        DueAheadWidget.refresh(c);
     }
 }
 ''')
@@ -2280,6 +2289,49 @@ public class DuePanchWidget extends AppWidgetProvider {
         try {
             AppWidgetManager m = AppWidgetManager.getInstance(c);
             int[] ids = m.getAppWidgetIds(new ComponentName(c, DuePanchWidget.class));
+            for (int id : ids) m.updateAppWidget(id, build(c));
+        } catch (Exception ignored) {}
+    }
+}
+''')
+
+write(os.path.join(JAVA, "DueAheadWidget.java"), r'''
+package com.personaldiary.app;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.view.View;
+import android.widget.RemoteViews;
+import org.json.JSONObject;
+
+/** Money ahead: the balance expected in 60 days, the lowest point, and family messages waiting. */
+public class DueAheadWidget extends AppWidgetProvider {
+    @Override
+    public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        for (int id : ids) m.updateAppWidget(id, build(c));
+    }
+
+    static RemoteViews build(Context c) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.due_ahead_widget);
+        JSONObject d;
+        try { d = new JSONObject(c.getSharedPreferences("due_widget", Context.MODE_PRIVATE).getString("ahead", "{}")); } catch (Exception e) { d = new JSONObject(); }
+        String end = d.optString("end", ""), risk = d.optString("risk", "ok"), nu = d.optString("nu", "");
+        v.setTextViewText(R.id.wa_t, d.optString("lbl", "MONEY AHEAD"));
+        v.setTextViewText(R.id.wa_v, end.isEmpty() ? "Open the app once" : end);
+        v.setTextViewText(R.id.wa_l, d.optString("low", ""));
+        v.setTextColor(R.id.wa_l, "neg".equals(risk) ? 0xFFFF9C8A : "low".equals(risk) ? 0xFFFFD98A : 0xFFCDEEE4);
+        v.setTextViewText(R.id.wa_n, nu);
+        v.setViewVisibility(R.id.wa_n, nu.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setOnClickPendingIntent(R.id.wa_root, DueWidget.open(c, 14, nu.isEmpty() ? "ahead" : "nudges"));
+        return v;
+    }
+
+    public static void refresh(Context c) {
+        try {
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
+            int[] ids = m.getAppWidgetIds(new ComponentName(c, DueAheadWidget.class));
             for (int id : ids) m.updateAppWidget(id, build(c));
         } catch (Exception ignored) {}
     }
@@ -3781,6 +3833,28 @@ write(os.path.join(RES, "xml/due_quick_widget_info.xml"), '''
     android:initialLayout="@layout/due_quick_widget" android:previewLayout="@layout/due_quick_widget" android:resizeMode="horizontal|vertical"
     android:description="@string/ds_w_quick" android:widgetCategory="home_screen" />
 ''')
+write(os.path.join(RES, "layout/due_ahead_widget.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wa_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="14dp" android:background="@drawable/due_widget_bg">
+    <TextView android:id="@+id/wa_t" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MONEY AHEAD"
+        android:textColor="#CDEEE4" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.06" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/wa_v" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Open the app once"
+        android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/wa_l" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text=""
+        android:textColor="#CDEEE4" android:textSize="13.5sp" android:maxLines="2" android:ellipsize="end" />
+    <TextView android:id="@+id/wa_n" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text=""
+        android:textColor="#FFD98A" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+</LinearLayout>
+''')
+write(os.path.join(RES, "xml/due_ahead_widget_info.xml"), '''
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp" android:minHeight="110dp" android:updatePeriodMillis="1800000" android:targetCellWidth="3" android:targetCellHeight="2"
+    android:initialLayout="@layout/due_ahead_widget" android:previewLayout="@layout/due_ahead_widget" android:resizeMode="horizontal|vertical"
+    android:description="@string/ds_w_ahead" android:widgetCategory="home_screen" />
+''')
 write(os.path.join(RES, "xml/due_panch_widget_info.xml"), '''
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
@@ -3881,6 +3955,7 @@ write(os.path.join(RES, "values/due_strings.xml"), '''
     <string name="ds_w_notes">Pinned notes and checklists</string>
     <string name="ds_w_quick">One tap to add an expense</string>
     <string name="ds_w_panch">Today’s Tamil date, tithi, star and Rahu kalam</string>
+    <string name="ds_w_ahead">Your balance in 60 days, the lowest point and family messages</string>
 </resources>
 ''')
 
@@ -3959,6 +4034,13 @@ edit(MAN, '''        <provider
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/due_quick_widget_info" />
+        </receiver>
+
+        <receiver android:name=".DueAheadWidget" android:exported="true" android:label="Money ahead">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/due_ahead_widget_info" />
         </receiver>
 
         <receiver android:name=".DuePanchWidget" android:exported="true" android:label="Tamil panchangam">

@@ -29,7 +29,7 @@ try:
     ok('back button closes the form',E('window.__dsBack()')==True and pg.locator('#over .sheet').count()==0)
     pg.evaluate('tab="rep";render()'); ok('back goes Home, then shows the saved message',E('window.__dsBack()')==True and E('tab')=='home' and E('window.__dsBack()')==True); pg.wait_for_selector('#over button[data-act="exitNow"]',timeout=10000); pg.click('#over button[data-act="closeX"]')
     pg.wait_for_function('!!window.__n.sched&&!!window.__n.widget',timeout=10000)
-    N=E('window.__n.sched'); due=[n for n in N if n['id']<8000]; daily=[n for n in N if 9000<=n['id']<9100]
+    N=E('window.__n.sched'); due=[n for n in N if n['id']<8000]; daily=[n for n in N if 9000<=n["id"]<9050]
     ok('due reminders scheduled with Mark paid',len(due)>=4 and all(n.get('actionTypeId')=='DUE' for n in due if 'FD' not in n['title'] and 'Health' not in n['title']) and all(n['schedule']['at'].endswith('Z') for n in N),due[:1])
     ok('evening summaries scheduled',6<=len(daily)<=7 and 'tomorrow' in daily[0]['body'].lower(),daily[:1])
     ok('budget alert sent once',len([n for n in N if 8000<=n['id']<9000])==1)

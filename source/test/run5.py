@@ -3,6 +3,10 @@ import json,subprocess,sys,time
 sys.path.insert(0,'test')
 from seed import legacy
 from playwright.sync_api import sync_playwright
+import os as _os,shutil as _sh
+# the offline tests need the app's service worker, manifest and icons next to the built page (they live at the repo root)
+for _f in ("sw.js","manifest.json","icon-192.png","icon-512.png"):
+    if _os.path.exists("../"+_f) and _os.path.isdir("dist/pwa") and not _os.path.exists("dist/pwa/"+_f): _sh.copy("../"+_f,"dist/pwa/"+_f)
 srv=subprocess.Popen([sys.executable,'-m','http.server','8765','--bind','127.0.0.1','-d','dist'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 URL='http://localhost:8765/due-and-spend.html'
 errs=[];fails=[]
