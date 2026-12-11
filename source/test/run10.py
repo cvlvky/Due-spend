@@ -68,6 +68,8 @@ try:
     now=int(time.time()*1000)
     E('window.__n.notifs=%s'%json.dumps([{"id":"gm:1","app":"Gmail","body":"HDFC Bank. Your payment of ₹499 to Netflix was successful.","time":str(now)},{"id":"ol:1","app":"Outlook","body":"QNB. Transaction alert: QAR 45.00 was spent at TALABAT","time":str(now)},
       {"id":"sms:1","app":"Messages","body":"QNB. QAR 45.00 was spent at TALABAT on your card ending 5566","time":str(now)},{"id":"x:1","app":"Bank","body":"Your OTP is 4455 for payment of QAR 10","time":str(now)}]))
+    # this month's Netflix is in the app whatever today's date is (the recurring entry only adds it on the 28th)
+    E('if(!S.tx.some(x=>x.note=="Netflix"&&x.date.slice(0,7)==today().slice(0,7)))addTx(stamp({kind:"out",amt:499,acc:"a1",cur:"INR",cat:"Subscriptions",note:"Netflix",date:today()}))')
     E('notifScan()'); pg.wait_for_function('(S.cfg.smsq||[]).length>=1',timeout=5000); time.sleep(.3)
     q=E('S.cfg.smsq'); ok('alerts queued, same payment from two apps kept once, OTP skipped',len(q)==1 and q[0]['p']['amt']==45 and q[0]['from']=='Messages',[(x['from'],x['p']['amt']) for x in q])
     ok('the ₹499 already in the app (this month’s Netflix) is not asked again',any(e['id']=='gm:1' and e['act']=='same' and e.get('tx') for e in E('S.cfg.payLog||[]')))

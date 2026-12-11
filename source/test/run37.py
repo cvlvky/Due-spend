@@ -19,7 +19,7 @@ def stmt(open_line=True):
 CSV="Txn Date,Description,Debit,Credit,Balance\n05-04-2025,BY TRANSFER-INB SSY,,1000.00,25000.00\n05-05-2025,BY TRANSFER-INB SSY,,1000.00,26000.00\n04-06-2025,CASH DEPOSIT,,1000.00,27000.00\n31-03-2026,INTEREST CREDIT,,2100.00,29100.00\n05-04-2026,BY TRANSFER-INB SSY,,1500.00,30600.00\n05-05-2026,BY TRANSFER-INB SSY,,1500.00,32100.00\n"
 h=H();ok=h.ok
 try:
-  c,pg=h.page(native=True);E=pg.evaluate
+  c,pg=h.page(native=True,clock='2026-11-27T10:00:00');E=pg.evaluate
   E('S.sacc.push({id:"ss",type:"ssy",name:"Test child SSY",holder:"Test child",no:"12345678901",po:"SBI",open:today(),dep:[],plan:{f:"m",a:1000,day:5,md:"01-05"}},{id:"s2",type:"ssy",name:"CSV SSY",no:"12345678901",po:"SBI",open:today(),dep:[]},{id:"s3",type:"ssy",name:"Other SSY",no:"99999999999",po:"SBI",open:today(),dep:[]},{id:"s4",type:"ssy",name:"No date SSY",no:"",po:"SBI",open:today(),dep:[]});save()')
   E('saInfoSheet("ss")');ok('import button on the scheme',pg.locator('#over [data-act="saImp"]').count()==1)
   pg.click('#over [data-act="saImp"]');ok('import sheet',pg.locator('#over #f_safile').count()==1)

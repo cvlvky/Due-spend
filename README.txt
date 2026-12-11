@@ -1,4 +1,24 @@
-PERSONAL DIARY (version 53, formerly Due & Spend)
+PERSONAL DIARY (version 54, formerly Due & Spend)
+
+NEW IN VERSION 54 - more help with money
+- Morning money note: More > Morning note. A quiet alert each morning with
+  what's safe to spend, what's due that day and family messages waiting.
+  Choose the time or turn it off. A week of notes is set each time you open
+  the app. "Hide amounts" also hides them in the note and the widget.
+- Money ahead widget: add "Money ahead" from the phone's widgets. It shows
+  the lowest your balance gets before payday and new family messages; tap
+  to open the forecast or the messages.
+- Which loan to clear first: More > Investments, under Loans, orders your loans by interest
+  rate. Type an extra amount per month to see how many months sooner the
+  first loan ends and how much interest you save.
+- Split this payment: open a payment and tap "Split this payment". Your
+  share stays as spending; the others' shares go to Lent and borrowed. A
+  later bank message for the full amount is still seen as the same payment.
+- Bills from messages: bill reminders the app kept out of your review
+  (Not payments) can be added as a due with one tap - name, amount and
+  date are filled in. Home shows a pill when new ones are found.
+- Monthly summary: "Share the full report (PDF)" button.
+- Tests no longer depend on today's date.
 
 NEW IN VERSION 53 - family messages
 - Ask someone in the family to update a payment, clarify an entry, or pay a
